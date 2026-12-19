@@ -1,0 +1,18 @@
+{
+  "_comment": "Copy to ops/deploy.params.local.json (git-ignored) and edit. Only Domain and HostedZoneId are required; every other key is optional and shown with its default.",
+  "Domain": "finops.example.org",
+  "HostedZoneId": "Z0123456789ABC",
+  "AllowedEmailDomains": "example.com",
+  "StackName": "cost-dashboard-sls",
+  "Region": "us-east-1",
+  "BuildBucket": "",
+  "ModelId": "us.amazon.nova-pro-v1:0",
+  "AzureSecretName": "cloud-cost/azure-sp",
+  "CarbonRuntimeName": "carbon_emissions",
+  "CarbonRoleName": "carbon-emissions-runtime-role",
+  "RemediationRuntimeName": "finops_remediation_agent",
+  "RemediationRoleName": "finops-remediation-runtime-role",
+  "DefaultRegion": "us-east-1",
+  "LogRetentionDays": 30,
+  "RateLimitPer5Min": 1000
+}

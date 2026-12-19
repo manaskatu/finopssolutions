@@ -1,0 +1,153 @@
+<!-- How to Review via AWS Portal (AWS only). Included from dashboard.html below the tab content. -->
+{% macro g(title, steps, note='') %}
+<details class="awsg-card" open>
+<summary>{{ title }}</summary>
+<ol>{% for s in steps %}<li>{{ s }}</li>{% endfor %}</ol>
+{% if note %}<p class="awsg-note">{{ note }}</p>{% endif %}
+</details>
+{% endmacro %}
+{% set R = current_region %}
+{% set SIGN = 'Sign in to the AWS Management Console with the same AWS account that this dashboard scans.' %}
+{% set CE = 'Open Billing and Cost Management (type "Billing and Cost Management" in the console search bar) and choose Cost Explorer in the left navigation.' %}
+{% set USAGE = 'In the Filters panel choose Charge type and select only Usage (clear Credit, Refund, Tax and the other charge types). The dashboard reports gross usage cost, so this makes the console match the dashboard.' %}
+{% set CW = 'Open the CloudWatch console, choose Metrics > All metrics in the left navigation, and select the AWS/Bedrock namespace, then By Model Id.' %}
+{% set REGION = 'Use the Region selector at the top right of the console and choose the region shown in the dashboard header (currently ' ~ R ~ ').' %}
+{% set sub = subtab if subtab else '' %}
+{% set fsub = (sub if sub else 'unit-economics') %}
+
+<style>
+.awsg{margin-top:34px;border-top:1px solid #2d3a4a;padding-top:20px}
+.awsg h2{color:#4fc3f7;font-size:1.15rem;margin:0 0 6px}
+.awsg .awsg-intro{color:#9aa0a6;font-size:0.84rem;line-height:1.6;margin-bottom:14px}
+.awsg-card{background:#161b22;border:1px solid #2d3a4a;border-radius:10px;padding:10px 16px;margin-bottom:10px}
+.awsg-card summary{cursor:pointer;color:#e6edf3;font-weight:600;font-size:0.95rem;padding:4px 0}
+.awsg-card ol{color:#c9d1d9;font-size:0.86rem;line-height:1.75;margin:8px 0 6px 22px;padding:0}
+.awsg-card li{margin-bottom:3px}
+.awsg-note{color:#9aa0a6;font-size:0.78rem;line-height:1.55;margin:4px 0 8px}
+</style>
+
+<div class="awsg" id="aws-portal-guide">
+<h2>How to Review via AWS Portal</h2>
+<p class="awsg-intro">Step-by-step instructions to see the same data for this page directly in the AWS Management Console and confirm the dashboard values. Console menus change from time to time; if a menu item has moved, use the console search bar with the service name shown in the step. Region for this page: <strong>{{ R }}</strong>.</p>
+
+{# ============================ COST OVERVIEW ============================ #}
+{% if tab == 'overview' %}
+{{ g('Current Month (MTD) and Active Services', [SIGN, CE, 'Choose Cost and usage, then set the date range to the first day of this month through today, Granularity = Monthly.', USAGE, 'Group by = Service. The total of the bars is Current Month (MTD); the number of services with a cost above $0 is Active Services.'], 'The dashboard totals are account-wide and exclude credits. Without the Charge type filter the console shows the net figure after credits.') }}
+{{ g('Last Month (Full)', [SIGN, CE, 'Choose Cost and usage and set the date range to the previous full calendar month, Granularity = Monthly.', USAGE, 'The total cost shown is Last Month (Full).']) }}
+{{ g('Forecast (Rest of Month)', [SIGN, CE, 'Choose Cost and usage and set the date range from today to the end of this month (a future end date turns on the forecast).', USAGE, 'The forecasted amount for the remaining days is the Forecast (Rest of Month) card.'], 'If Cost Explorer cannot forecast yet, the dashboard falls back to a run-rate projection from month-to-date spend (marked as run-rate).') }}
+{{ g('Cost Covered by Credits', [SIGN, 'Open Billing and Cost Management and choose Credits in the left navigation to see each credit, its remaining balance and expiry.', 'To see credits applied to this month, open Cost Explorer > Cost and usage, set the date range to this month, and in Filters set Charge type to Credit only. The negative total is the amount covered by credits.']) }}
+{{ g('Daily Cost Trend (14 Days)', [SIGN, CE, 'Choose Cost and usage, set the date range to the last 14 days and Granularity = Daily.', USAGE, 'Each bar is one day of the trend chart.']) }}
+{{ g('Cost by Service and Cost Breakdown by Service', [SIGN, CE, 'Choose Cost and usage, date range = this month to date, Granularity = Monthly.', USAGE, 'Group by = Service. Download CSV (top right of the chart) to compare every service line and percentage with the table on this page.']) }}
+
+{# ============================ ANOMALIES ============================ #}
+{% elif tab == 'anomalies' %}
+{{ g('Anomalies (Last 30 Days) and Total Impact', [SIGN, 'Open Billing and Cost Management and choose Cost Anomaly Detection in the left navigation.', 'Open the Detection history tab, set the date filter to the last 30 days.', 'Each row is one anomaly. The count of rows is Anomalies (Last 30 Days); the sum of the Total impact column is Total Impact.', 'Select a row to see the root cause (service, account, region, usage type) and the expected versus actual spend.']) }}
+{{ g('Detection Monitor', [SIGN, 'Open Billing and Cost Management > Cost Anomaly Detection.', 'Open the Cost monitors tab.', 'Look for the monitor named FinOpsAgent-AllServices (monitor type AWS Services) and confirm it is listed.', 'Open the Alert subscriptions tab to see who is notified and the alert threshold.']) }}
+{{ g('Auto-Investigation (AWS FinOps Agent)', [SIGN, 'Open the CloudFormation console and select the stack FinOpsAgent-Infrastructure.', 'Open the Resources tab to see the agent components (functions, rules and permissions) that investigate anomalies.', 'Open the Lambda console and EventBridge > Rules to confirm the function and the rule that triggers on anomaly events, and use CloudWatch > Log groups for the investigation logs.']) }}
+{{ g('Recent Cost Anomalies table', [SIGN, 'Open Billing and Cost Management > Cost Anomaly Detection > Detection history.', 'Choose the anomaly to see its start and end date, impact, and root causes.', 'Open CloudTrail > Event history and filter by the event time of the anomaly to find the API calls that created or resized the resources responsible.']) }}
+
+{# ============================ GOVERNANCE ============================ #}
+{% elif tab == 'governance' %}
+{{ g('Active Budgets, AWS Budgets and Budget Status', [SIGN, 'Open Billing and Cost Management and choose Budgets in the left navigation.', 'The list shows each budget with its limit, current amount, forecasted amount and status. The number of budgets is Active Budgets.', 'Select a budget to see its threshold alerts and the budget history.']) }}
+{{ g('Cost Allocation Tags', [SIGN, 'Open Billing and Cost Management and choose Cost allocation tags in the left navigation.', 'Open the AWS-generated cost allocation tags and User-defined cost allocation tags tabs.', 'Filter Status = Active. The number of active keys is the Cost Allocation Tags card.'], 'A user-defined tag only appears in billing data after you activate it here (up to 24 hours).') }}
+{{ g('Savings Plans Coverage', [SIGN, 'Open Billing and Cost Management and choose Savings Plans > Coverage report.', 'Set the date range to the last 30 days and Granularity = Monthly; group by Service to see the coverage for each service.', 'Open Savings Plans > Utilization report to see utilization, unused commitment and net savings (only present if you own Savings Plans).', 'Open Savings Plans > Inventory to list the plans in the account.']) }}
+{{ g('Monthly Forecast and Forecasting', [SIGN, CE, 'Choose Cost and usage, set the date range from today to the end of the month, Granularity = Monthly.', USAGE, 'The forecast figure and its prediction interval are the Monthly Forecast values. To see history, choose the last 6 months with Granularity = Monthly.']) }}
+{{ g('Chargeback / Showback', [SIGN, 'Open Billing and Cost Management > Cost allocation tags and confirm the tag key you charge back on (for example CostCenter or BusinessUnit) is Active.', CE, 'Choose Cost and usage, date range = this month to date, Group by = Tag, then choose the tag key.', 'The row with an empty tag value is spend that is not allocated; the other rows are the amounts per business unit.', 'Optionally open Billing and Cost Management > Cost categories to build business-unit groupings that combine several tags and accounts.']) }}
+{{ g('Business Unit Reports (Cost and Usage Reports)', [SIGN, 'Open Billing and Cost Management and choose Data Exports in the left navigation.', 'The table lists your exports (CUR 2.0 and legacy Cost and Usage Reports). Select one to see the S3 bucket, prefix, format, time granularity and delivery status.', 'For the Athena integration, open the S3 location of the report and look for the Athena artifacts (CloudFormation template or SQL) that the report was configured to deliver, then query it in the Athena console.']) }}
+
+{# ============================ TAGGING ============================ #}
+{% elif tab == 'tagging' %}
+{{ g('Total Resources Scanned, Fully Untagged, Missing Required Tags, Compliance Rate', [SIGN, 'Open the Resource Groups and Tag Editor console and choose Tag Editor.', REGION ~ ' In Regions select that region (and Global if needed).', 'In Resource types select All supported resource types, then choose Search resources.', 'The result count is Total Resources Scanned. Use the tag columns to count resources with no tags (Fully Untagged) and resources missing any of Name, Environment, Owner, Project or CostCenter (Missing Required Tags).', 'Compliance Rate = (total - missing required tags) / total.'], 'Use Export (CSV) in Tag Editor to filter and count in a spreadsheet.') }}
+{{ g('Required Tags Policy (Name, Environment, Owner, Project, CostCenter)', [SIGN, 'In Tag Editor, add a tag filter: Tag key = the required key and Tag value = (not tagged), then Search resources.', 'The count of results is the number of resources missing that tag, which matches the "missing" figure on each card.', 'To enforce the policy, open AWS Organizations > Policies > Tag policies (management account) and review the required keys.']) }}
+{{ g('Tagging Gaps by Service and Untagged Resources', [SIGN, 'In Tag Editor, search all supported resource types in the region and sort the Resource type column to group by service.', 'Open a resource using the link in the Identifier column to view or edit its tags.', 'Use Manage tags of selected resources to add the missing tags in bulk.']) }}
+
+{# ============================ FINOPSFORAI SUB-TABS ============================ #}
+{% elif tab == 'finopsforai' %}
+
+{% if fsub == 'unit-economics' %}
+{{ g('Cost Per Inference, Cost Per Token and per-model cost', [SIGN, REGION, CE, 'Choose Cost and usage, date range = the last 30 days, Granularity = Daily.', 'In Filters set Service = Bedrock, and the Region filter to the region above. ' ~ USAGE, 'Group by = Usage type. Rows ending in input-tokens or output-tokens give the cost per model and direction.', CW, 'Select Invocations, InputTokenCount and OutputTokenCount for the model, set Statistic = Sum and Period = 1 Day.', 'Cost Per Inference = Bedrock model cost / total Invocations. Cost Per Token = Bedrock model cost / (input + output tokens), shown per 1K tokens.']) }}
+{{ g('Latency and Time To First Token', [SIGN, CW, 'Select InvocationLatency (and TimeToFirstToken for streaming calls) for each model and set Statistic = Average, Period = 1 Day.']) }}
+{{ g('Daily usage, token split and daily cost charts', [SIGN, CW, 'Graph Invocations, InputTokenCount and OutputTokenCount with Statistic = Sum and Period = 1 Day for the last 30 days (daily usage and the input/output token split).', 'For the daily cost chart use Cost Explorer with Service = Bedrock, Granularity = Daily, the Usage only charge-type filter, over the same 30 days.']) }}
+{{ g('GPU utilization and AgentCore cost', [SIGN, 'GPU: open the SageMaker AI console > Inference > Endpoints, select an in-service endpoint, open Monitor > View invocation metrics and look at GPUUtilization (CloudWatch namespace /aws/sagemaker/Endpoints).', 'AgentCore cost: in Cost Explorer filter Service = Bedrock AgentCore with the region above and Charge type = Usage.']) }}
+{{ g('Cost Per User, Revenue Per User, Gross Margin, Cost Per Outcome', ['These metrics need business data that AWS does not hold (active users, revenue, outcomes), so the dashboard shows that no data is available.', 'To produce them, take the Bedrock cost from Cost Explorer (steps above) and divide it by your own user, revenue or outcome numbers from your product analytics.']) }}
+
+{% elif fsub == 'overview' %}
+{{ g('AI/ML Spend (MTD), Last Month Total, Forecast and Active AI Services', [SIGN, CE, 'Choose Cost and usage, Granularity = Monthly, date range = last month through this month to date.', USAGE, 'Group by = Service and filter Service to the AI/ML services: SageMaker, Bedrock, Rekognition, Comprehend, Textract, Polly, Translate, Transcribe, Lex, Personalize, Forecast, Kendra and Amazon Q.', 'The sums for this month and last month are the first two cards. Extend the date range to the end of the month for the forecast. The number of services with cost above $0 is Active AI Services.']) }}
+{{ g('AI/ML Service Cost Breakdown and 6-Month Trend', [SIGN, CE, 'Choose Cost and usage, date range = the last 6 months, Granularity = Monthly, same AI/ML service filter and Usage charge type as above.', 'Group by = Service for the breakdown table; with no grouping the bars are the 6-month trend.']) }}
+{{ g('SageMaker Resources', [SIGN, REGION, 'Open the Amazon SageMaker AI console. Endpoints: Inference > Endpoints (count the InService ones).', 'Training Jobs: Training > Training jobs (recent completed jobs).', 'Notebook Instances: Notebook > Notebook instances.', 'Models Registered: Inference > Models.']) }}
+{{ g('Amazon Bedrock', [SIGN, REGION, 'Open the Amazon Bedrock console and choose Model catalog to see the foundation models available in the region, grouped by provider.']) }}
+
+{% elif fsub == 'llm-analyzer' %}
+{{ g('Model Comparison, Forecaster and Selection guidance', [SIGN, REGION, 'Open the Amazon Bedrock console > Model catalog to compare models and open a model card for context window and capabilities.', 'Confirm current prices on the public Amazon Bedrock pricing page (the table on this page lists public on-demand prices, which can change).', 'Cross-check with your own bill: Cost Explorer > Service = Bedrock > Group by Usage type, to see the real input and output token rates you were charged.'], 'The comparison table, forecaster and guidance are reference content; they are not read from your account.') }}
+{{ g('Model routing: prompt routers', [SIGN, REGION, 'Open the Amazon Bedrock console and choose Prompt routers in the left navigation (use the console search if it is under Inference).', 'The default routers (for example Nova, Anthropic and Meta prompt routers) are listed with the models each router chooses between and its fallback model.', 'Open a router to see the routing criteria.']) }}
+{{ g('Model routing: inference profiles and live traffic mix', [SIGN, REGION, 'In the Amazon Bedrock console open Cross-region inference (inference profiles) to see system-defined profiles (IDs starting with us., eu. and so on) and your application inference profiles.', CW, 'Graph Invocations (Sum, 30 days) for each Model Id to see the traffic mix and share, and InputTokenCount plus OutputTokenCount for tokens.', 'Cost per model: Cost Explorer > Service = Bedrock > Group by Usage type, Usage charge type, last 30 days.']) }}
+
+{% elif fsub == 'guardrails' %}
+{{ g('Optimization Tactics and Cost Guardrails (reference content)', [SIGN, 'This page is a catalog of tactics and controls. Use the steps below to check whether each one is in place in your account.', 'Guardrails for content and safety: Amazon Bedrock console > Guardrails.', 'Budgets and alerts: Billing and Cost Management > Budgets (see the Governance tab guide).', 'Anomaly alerts: Billing and Cost Management > Cost Anomaly Detection.', 'Model access control: IAM > Policies, or AWS Organizations > Policies > Service control policies, and search for bedrock:InvokeModel statements.', 'Throughput and quotas: Service Quotas console > AWS services > Amazon Bedrock.', 'Invocation logging: Amazon Bedrock console > Settings > Model invocation logging.', 'Batch inference and provisioned throughput: Amazon Bedrock console > Batch inference and Provisioned Throughput.', 'SageMaker savings (Spot training, auto scaling, Inference Recommender): SageMaker AI console > Training jobs, Endpoints > Scaling policy.'], 'Savings percentages on this page are typical ranges, not values measured in your account.') }}
+
+{% elif fsub == 'rag-optimisation' %}
+{{ g('Bedrock Knowledge Bases', [SIGN, REGION, 'Open the Amazon Bedrock console and choose Knowledge bases in the left navigation (under Build).', 'Each row shows status. Select a knowledge base to see the embedding model, the vector store and the number of data sources.']) }}
+{{ g('Vector stores and search indexes', [SIGN, REGION, 'OpenSearch Serverless: open the Amazon OpenSearch Service console > Serverless > Collections to see collection names, types and status.', 'Kendra: open the Amazon Kendra console > Indexes to see the index name, edition and status.']) }}
+{{ g('Embedding model usage and cost', [SIGN, CW, 'Select the embedding model (for example amazon.titan-embed-text-v2:0) and graph Invocations and InputTokenCount with Statistic = Sum, Period = 1 Day, last 30 days.', CE, 'Choose Cost and usage, Service = Bedrock, Usage charge type, Group by = Usage type, and look for usage types containing Embed.']) }}
+{{ g('RAG infrastructure spend', [SIGN, CE, 'Choose Cost and usage, last 30 days, Region = the region above, Usage charge type.', 'Filter Service = OpenSearch Service and Kendra, Group by = Service.']) }}
+
+{% elif fsub == 'token-optimization' %}
+{{ g('Token consumption and spend by model', [SIGN, CW, 'Graph InputTokenCount and OutputTokenCount for each Model Id with Statistic = Sum and Period = 1 Day (or 1 month for monthly totals).', CE, 'Choose Cost and usage, Service = Bedrock, Usage charge type, Group by = Usage type, to get spend per model and per input/output token.'], 'The figures printed on the AI Token Optimization page are illustrative sample data, as the note at the top of that page says. Use these steps to see your real values.') }}
+{{ g('Cost allocation across business units', [SIGN, 'Create application inference profiles in the Amazon Bedrock console (Cross-region inference > Application inference profiles) and attach tags such as CostCenter or BusinessUnit.', 'Open Billing and Cost Management > Cost allocation tags and activate those tag keys.', 'In Cost Explorer choose Group by = Tag to see Bedrock spend per business unit.']) }}
+{{ g('Governance and invocation logging', [SIGN, 'Open the Amazon Bedrock console > Settings and check whether Model invocation logging is on and where logs are delivered (CloudWatch Logs or S3).', 'To restrict which models a team can use, review IAM policies and service control policies for bedrock:InvokeModel permissions.']) }}
+{{ g('Business outcomes and ROI', ['AWS has no source for business outcomes or revenue. Combine the Bedrock spend from Cost Explorer with outcome numbers from your own systems.']) }}
+
+{% elif fsub == 'ai-anomalies' %}
+{{ g('Token consumption spikes', [SIGN, CW, 'Select InputTokenCount and OutputTokenCount for a Model Id, Statistic = Sum, Period = 1 Day, and a custom range of the last 60 days.', 'A day is flagged on the dashboard when its tokens are at least 3 times the median of your other active days. Use the graph to find the same days.', 'To find who made the calls, enable Model invocation logging (Amazon Bedrock > Settings) and query the log group in CloudWatch Logs Insights.']) }}
+{{ g('Unexpected model upgrade', [SIGN, CW, 'Compare the Model Ids listed in the namespace. Graph Invocations per Model Id over 60 days; the date a model first shows traffic is its first-seen date on the dashboard.', 'Cost Explorer > Service = Bedrock > Group by Usage type shows the price per token of each model so you can tell whether the new model costs more.', 'For who changed a model ID, search CloudTrail > Event history for the Bedrock management events around that date.']) }}
+{{ g('Bedrock cost spikes and Cost Anomaly Detection', [SIGN, CE, 'Choose Cost and usage, Service = Bedrock, Granularity = Daily, last 60 days, Usage charge type, to see daily cost spikes.', 'Open Billing and Cost Management > Cost Anomaly Detection > Detection history and look for anomalies whose root cause service is Bedrock, SageMaker or another AI service.']) }}
+{{ g('Invocation errors and throttling', [SIGN, CW, 'Select InvocationThrottles, InvocationClientErrors and InvocationServerErrors for a Model Id with Statistic = Sum.', 'Throttling means requests exceeded your quota; check Service Quotas > Amazon Bedrock for the limit.']) }}
+{% endif %}
+
+{# ============================ CONTAINER COST ============================ #}
+{% elif tab == 'container-cost-optimization' %}
+{{ g('Total Cluster Costs, Asset Costs and Workload Costs', [SIGN, REGION, 'Open the Amazon EKS console > Clusters to list your clusters, versions and status.', 'Open Billing and Cost Management > Cost Explorer > Cost and usage, Group by = Service, and filter Service to Elastic Kubernetes Service, EC2-Instances, EC2-Other (EBS, data transfer) and Elastic Load Balancing.', 'For per-namespace and per-workload costs turn on Split cost allocation data: Billing and Cost Management > Cost management preferences > Split cost allocation data, then use Data Exports (CUR 2.0) with split cost allocation columns.', 'Alternatively install the Amazon EKS add-on for cost monitoring: EKS console > your cluster > Add-ons.'], 'The charts and example values on this page illustrate the OpenCost methodology; they are not read from your account.') }}
+{{ g('Idle costs and shared costs', ['In the EKS console open your cluster > Resources > Workloads and Nodes to compare requested versus available capacity.', 'In CloudWatch open Container Insights (if enabled) > Performance monitoring to see CPU and memory utilization per node, namespace and pod.']) }}
+
+{# ============================ TECH DEBT ============================ #}
+{% elif tab == 'tech-debt-licensing' %}
+{{ g('Compute', [SIGN, REGION, 'Open the EC2 console > Instances and add the Instance type column to find previous-generation families (for example t2, m4, c4).', 'Open the Lambda console > Functions and add the Runtime column to find deprecated runtimes.']) }}
+{{ g('Storage', [SIGN, REGION, 'Open the EC2 console > Elastic Block Store > Volumes and filter State = available (unattached) and check the Encryption column.', 'Open Elastic Block Store > Snapshots (Owned by me) and sort by Started to find old snapshots.']) }}
+{{ g('Database', [SIGN, REGION, 'Open the Amazon RDS console > Databases and add the Engine and Engine version columns.', 'Compare each version with the engine support dates in the RDS documentation, or look at the maintenance recommendations on each instance.']) }}
+{{ g('Containers', [SIGN, REGION, 'Open the Amazon EKS console > Clusters and check the Kubernetes version column and the upgrade insights banner.', 'Open the Amazon ECS console > Clusters to see cluster and service inventory.']) }}
+{{ g('Network', [SIGN, REGION, 'Open the VPC console > Elastic IPs and find addresses with no association.', 'Open VPC > Security groups and look for rules open to 0.0.0.0/0; open VPC > Your VPCs to list VPCs.']) }}
+{{ g('Security', [SIGN, 'Open the AWS Security Hub console > Findings and filter by severity and workflow status New.']) }}
+{{ g('Identity', [SIGN, 'Open the IAM console > Users and check the MFA and Access key age columns.', 'Open IAM > Credential report (Download credential report) to see all users, MFA status and key last-used dates.']) }}
+{{ g('Compliance', [SIGN, REGION, 'Open the AWS Config console > Rules and review the compliance status of each rule (Compliant, Noncompliant).']) }}
+{{ g('Licensing', [SIGN, 'Open the AWS License Manager console > License configurations to see configurations and their consumed counts.', 'For purchase mix, open Billing and Cost Management > Cost Explorer, Group by = Purchase option (On-Demand, Reserved, Savings Plans, Spot).']) }}
+
+{# ============================ CARBON ============================ #}
+{% elif tab == 'carbon-energy-optimization' %}
+{{ g('Reported emissions and Trailing 12 months', [SIGN, 'Open Billing and Cost Management and choose Carbon footprint (Customer Carbon Footprint Tool) in the left navigation.', 'Choose the date range. The monthly location-based (LBM) and market-based (MBM) values in MTCO2e correspond to the dashboard values (shown in kgCO2e).', 'AWS publishes these figures with a delay of a few months.']) }}
+{{ g('EC2 energy run-rate and wasted energy', [SIGN, REGION, 'Open the CloudWatch console > Metrics > EC2 > Per-Instance Metrics and graph CPUUtilization with Statistic = Average, Period = 1 Hour for the last 14 days.', 'The dashboard applies an energy model to these hourly values; hours below the idle CPU threshold shown on the page are counted as wasted energy.']) }}
+{{ g('Possible cost savings and Optimization evidence', [SIGN, REGION, 'Open the AWS Compute Optimizer console > Recommendations for EC2 instances, Auto Scaling groups and EBS volumes.', 'The findings (over-provisioned, idle, Graviton opportunity) and estimated monthly savings are the ones used on the dashboard.']) }}
+{{ g('Carbon Emissions agent analysis', [SIGN, REGION, 'Open the Amazon Bedrock AgentCore console and select the runtime named carbon_emissions-*.', 'Check its status and open the CloudWatch log group for the runtime to see each analysis request.']) }}
+
+{# ============================ RESOURCE OPTIMIZATION ============================ #}
+{% elif tab == 'optimization' %}
+{{ g('Aggregated savings recommendations (Cost Optimization Hub)', [SIGN, 'Open Billing and Cost Management and choose Cost Optimization Hub in the left navigation (it must be enabled once for the account).', 'Review Recommendations, filter by action type (Rightsize, Stop, Upgrade, Purchase Savings Plans) and read the estimated monthly savings.']) }}
+{{ g('Rightsizing and idle-resource analysis (Compute Optimizer)', [SIGN, REGION, 'Open AWS Compute Optimizer and choose the resource type (EC2 instances, Auto Scaling groups, EBS volumes, Lambda functions, ECS services, RDS databases, Idle resources).', 'The Findings column and the estimated monthly savings match the dashboard rows. Compute Optimizer needs about 30 hours of metrics to produce a result.']) }}
+{{ g('Bulk export to a data lake', [SIGN, 'Open Billing and Cost Management > Data Exports.', 'Each export (CUR 2.0, Cost and usage dashboard data, FOCUS) shows its status and the S3 destination. Choose Create to add one.']) }}
+{{ g('Commitment recommendations', [SIGN, 'Open Billing and Cost Management > Savings Plans > Purchase Savings Plans (recommendations) and read the suggested hourly commitment and estimated savings.', 'Open Reservations > Recommendations for Reserved Instances.']) }}
+{{ g('Detailed billing and cost data', [SIGN, 'Open Billing and Cost Management > Data Exports to see Cost and Usage Reports and CUR 2.0 exports, or open Cost Explorer for interactive analysis.']) }}
+{{ g('Best-practice checks (Trusted Advisor)', [SIGN, 'Open the AWS Trusted Advisor console > Recommendations and filter Category = Cost optimization.', 'Each check shows the flagged resources and potential monthly savings (the full set of checks depends on your Support plan).']) }}
+{{ g('Utilization metrics (memory and others)', [SIGN, REGION, 'Open the CloudWatch console > Metrics. EC2 CPU is under EC2 > Per-Instance Metrics.', 'Memory is available only if the CloudWatch agent is installed; look under the CWAgent namespace (mem_used_percent).']) }}
+
+{# ============================ RECOMMENDATIONS ============================ #}
+{% elif tab == 'recommendations' %}
+{{ g('Cost Optimization Hub', [SIGN, 'Open Billing and Cost Management > Cost Optimization Hub and review all recommendations with their estimated monthly savings and implementation effort.']) }}
+{{ g('Compute Optimizer', [SIGN, REGION, 'Open AWS Compute Optimizer > Recommendations and review rightsizing findings for each resource type.']) }}
+{{ g('Trusted Advisor', [SIGN, 'Open Trusted Advisor > Recommendations, Category = Cost optimization (idle load balancers, underutilized EBS volumes, unassociated Elastic IPs, low-utilization EC2).']) }}
+{{ g('Tagging and AI/ML recommendations', [SIGN, 'Tagging: use Resource Groups and Tag Editor to see untagged resources (see the Tagging tab guide).', 'AI/ML: use CloudWatch AWS/Bedrock metrics and Cost Explorer (Service = Bedrock, SageMaker) as described in the FinOpsForAI tab guides.'], 'The recommendation table and the totals on this tab are written reference content. Compare them with the live sources above for your account.') }}
+{{ g('AWS FinOps Agent', [SIGN, 'Open CloudFormation > stack FinOpsAgent-Infrastructure > Resources to view the agent components.']) }}
+
+{# ============================ REMEDIATION ============================ #}
+{% elif tab == 'remediation' %}
+{{ g('Remediation Runbooks, Itemized Monthly Savings, Quick Wins, Agent-Assessed Risk', [SIGN, REGION, 'Runbooks are written by the remediation agent: open the Amazon Bedrock AgentCore console and select the runtime named finops_remediation_agent-*; check its status and the CloudWatch log group for each generation request.', 'Savings and effort for each item come from the Recommendations tab sources: Cost Optimization Hub, Compute Optimizer and Trusted Advisor (see the Recommendations guide).', 'Before running a command, open the matching service console to confirm the resource still exists (for example EC2 > Instances), and test commands in AWS CloudShell. Nothing is executed by the dashboard.']) }}
+{% endif %}
+</div>

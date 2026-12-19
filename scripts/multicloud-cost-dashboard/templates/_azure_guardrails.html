@@ -1,0 +1,41 @@
+<!-- Azure AI Optimization Database & Guardrails (Cognitive/OpenAI accounts + spend) -->
+{% set ai = data.azure_ai_services if data else None %}
+{% if ai and ai.has_data and (ai.services or ai.accounts) %}
+{% if ai.accounts %}
+<div class="findings-section">
+<div class="findings-header"><h3>Cognitive Services &amp; Azure OpenAI Accounts</h3></div>
+<table class="findings-table">
+<thead><tr><th>Account</th><th>Kind</th><th>Location</th></tr></thead>
+<tbody>
+{% for acc in ai.accounts %}
+<tr>
+<td><span class="resource-tag">{{ acc.name }}</span></td>
+<td>{{ acc.kind }}</td>
+<td>{{ acc.location }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+{% if ai.services %}
+<div class="findings-section">
+<div class="findings-header"><h3>Per-Service Spend</h3></div>
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Current Month</th><th>Last Month</th></tr></thead>
+<tbody>
+{% for svc in ai.services %}
+<tr>
+<td><strong>{{ svc.service }}</strong></td>
+<td>${{ "%.2f"|format(svc.current_month) }}</td>
+<td>${{ "%.2f"|format(svc.last_month) }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>There is not enough data</p></div>
+{% endif %}

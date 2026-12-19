@@ -1,0 +1,26 @@
+<!-- Azure Recommendations (Azure Advisor cost recommendations) -->
+{% set rec = data.azure_recommendations if data else None %}
+{% if rec and rec.has_data and rec['items'] %}
+<div class="findings-section">
+<div class="findings-header"><h3>Azure Advisor Cost Recommendations</h3></div>
+<table class="findings-table">
+<thead><tr><th>Problem</th><th>Impacted Resource</th><th>Impact</th><th>Potential Savings</th></tr></thead>
+<tbody>
+{% for item in rec['items'] %}
+<tr>
+<td>{{ item.problem }}{% if item.solution %}<br><span style="color:#9aa0a6;font-size:0.82rem">{{ item.solution }}</span>{% endif %}</td>
+<td><span class="resource-tag">{{ item.impacted_resource }}</span>{% if item.impacted_type %}<br><span style="color:#9aa0a6;font-size:0.8rem">{{ item.impacted_type }}</span>{% endif %}</td>
+<td>{% if item.impact %}<span class="severity-badge medium">{{ item.impact }}</span>{% else %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}</td>
+<td>
+{% if item.annual_savings is not none %}<strong>${{ "%.2f"|format(item.annual_savings) }}/yr</strong>{% endif %}
+{% if item.monthly_savings is not none %}{% if item.annual_savings is not none %}<br>{% endif %}<span style="color:#9aa0a6;font-size:0.82rem">${{ "%.2f"|format(item.monthly_savings) }}/mo</span>{% endif %}
+{% if item.annual_savings is none and item.monthly_savings is none %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state"><p>There is not enough data</p></div>
+{% endif %}

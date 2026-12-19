@@ -1,0 +1,238 @@
+<!-- LLM Model Impact Analyzer sub-tab -->
+<p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:20px">
+Compare cost, quality, and speed across leading LLMs, forecast annual API spend for your use case,
+and make informed model-selection decisions before deploying to production.
+</p>
+
+<!-- Section 1: Model Comparison (cost / quality / speed) -->
+<div class="findings-section">
+<div class="findings-header"><h3>Model Comparison &mdash; Cost, Quality &amp; Speed</h3></div>
+<table class="findings-table">
+<thead>
+<tr>
+<th>Model</th>
+<th>Provider</th>
+<th>Input $ / 1M tok</th>
+<th>Output $ / 1M tok</th>
+<th>Quality (MMLU-class)</th>
+<th>Speed (tok/sec)</th>
+<th>Context</th>
+<th>Best For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Claude 3.5 Sonnet</strong></td>
+<td>Anthropic (Bedrock)</td>
+<td>$3.00</td>
+<td>$15.00</td>
+<td><span class="severity-badge low">~88%</span></td>
+<td>~65</td>
+<td>200K</td>
+<td>Complex reasoning, coding, agents</td>
+</tr>
+<tr>
+<td><strong>Claude 3 Haiku</strong></td>
+<td>Anthropic (Bedrock)</td>
+<td>$0.25</td>
+<td>$1.25</td>
+<td><span class="severity-badge medium">~76%</span></td>
+<td>~120</td>
+<td>200K</td>
+<td>High-volume, low-latency, cheap tasks</td>
+</tr>
+<tr>
+<td><strong>Amazon Nova Pro</strong></td>
+<td>Amazon (Bedrock)</td>
+<td>$0.80</td>
+<td>$3.20</td>
+<td><span class="severity-badge medium">~82%</span></td>
+<td>~90</td>
+<td>300K</td>
+<td>Balanced price/performance, multimodal</td>
+</tr>
+<tr>
+<td><strong>Llama 3.1 70B</strong></td>
+<td>Meta (Bedrock)</td>
+<td>$0.72</td>
+<td>$0.72</td>
+<td><span class="severity-badge medium">~83%</span></td>
+<td>~50</td>
+<td>128K</td>
+<td>Open-weight, flat pricing, self-host option</td>
+</tr>
+<tr>
+<td><strong>Amazon Titan Text Lite</strong></td>
+<td>Amazon (Bedrock)</td>
+<td>$0.15</td>
+<td>$0.20</td>
+<td><span class="severity-badge high">~63%</span></td>
+<td>~140</td>
+<td>4K</td>
+<td>Simple Q&amp;A, classification, cheapest</td>
+</tr>
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Quality scores are indicative MMLU-class benchmark ranges for relative comparison. Pricing reflects
+public Amazon Bedrock on-demand rates and is subject to change &mdash; always confirm against the
+<a href="https://aws.amazon.com/bedrock/pricing/" target="_blank" rel="noopener" style="color:var(--accent-blue)">Bedrock pricing page</a> for your region.
+</p>
+</div>
+
+<!-- Section 2: Annual Cost Forecaster -->
+<div class="findings-section">
+<div class="findings-header"><h3>Annual LLM API Cost Forecaster</h3></div>
+<p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:16px">
+Enter your expected usage to forecast the annual cost of running each model via API. Adjust the values
+to match your use case, then click Calculate.
+</p>
+<div class="forecaster-grid">
+<div class="forecaster-input">
+<label for="req-per-day">Requests / day</label>
+<input type="number" id="req-per-day" value="10000" min="0">
+</div>
+<div class="forecaster-input">
+<label for="in-tokens">Avg input tokens / request</label>
+<input type="number" id="in-tokens" value="1500" min="0">
+</div>
+<div class="forecaster-input">
+<label for="out-tokens">Avg output tokens / request</label>
+<input type="number" id="out-tokens" value="500" min="0">
+</div>
+<div class="forecaster-input" style="align-self:flex-end">
+<button class="btn-refresh" onclick="calcAnnualCost()" style="width:100%">Calculate</button>
+</div>
+</div>
+
+<table class="findings-table" style="margin-top:18px">
+<thead>
+<tr><th>Model</th><th>Cost / 1K requests</th><th>Monthly cost</th><th>Annual cost</th></tr>
+</thead>
+<tbody id="forecast-body">
+<!-- populated by JS -->
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Estimates assume steady-state usage with no caching or batching discounts. Real costs vary with prompt
+caching, batch inference, provisioned throughput, and volume commitments.
+</p>
+</div>
+
+<!-- Section 3: Model Selection Guidance -->
+<div class="findings-section">
+<div class="findings-header"><h3>Model Selection by Business Requirement</h3></div>
+<table class="findings-table">
+<thead><tr><th>Business Priority</th><th>Recommended Model</th><th>Rationale</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="severity-badge critical">Highest quality / accuracy</span></td>
+<td><strong>Claude 3.5 Sonnet</strong></td>
+<td>Top reasoning and coding quality; use when correctness outweighs cost (legal, medical drafts, complex agents)</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Lowest latency at scale</span></td>
+<td><strong>Claude 3 Haiku / Titan Lite</strong></td>
+<td>120&ndash;140 tok/sec throughput for chat, autocomplete, and real-time classification</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Best price / performance balance</span></td>
+<td><strong>Amazon Nova Pro</strong></td>
+<td>Strong quality at a fraction of premium pricing; good default for mixed workloads</td>
+</tr>
+<tr>
+<td><span class="severity-badge low">Lowest cost / high volume</span></td>
+<td><strong>Amazon Titan Text Lite</strong></td>
+<td>Cheapest per token; ideal for simple, high-throughput tasks where quality tolerance is high</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Predictable / flat pricing</span></td>
+<td><strong>Llama 3.1 70B</strong></td>
+<td>Same input and output rate simplifies budgeting; open weights allow self-hosting to control cost</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Data residency / control</span></td>
+<td><strong>Llama 3.1 70B (self-hosted)</strong></td>
+<td>Open-weight model can run in your own VPC on SageMaker/EC2 for full data control</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- Section 4: Pre-Production Impact Assessment -->
+<div class="findings-section">
+<div class="findings-header"><h3>Understand Impact Before Production</h3></div>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Cost Impact</span><span class="card-score" style="color:var(--accent-yellow)">Forecast</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Run the forecaster above at projected production volume. Validate against your AI/ML budget and set alerts before launch.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Quality Impact</span><span class="card-score" style="color:var(--accent-blue)">Eval</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Run a representative eval set against 2&ndash;3 candidate models. Measure accuracy, hallucination rate, and format adherence before committing.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Latency Impact</span><span class="card-score" style="color:var(--accent-green)">SLO</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Load-test at peak concurrency. Confirm p95 latency meets user-facing SLOs; consider streaming and smaller models for tight budgets.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Scaling Impact</span><span class="card-score" style="color:var(--high)">Throughput</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Check on-demand throttle limits vs. expected TPS. Evaluate Provisioned Throughput for sustained high-volume workloads.</p>
+</div>
+</div>
+
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">Pre-Production Checklist</h4>
+<table class="findings-table">
+<thead><tr><th>Step</th><th>Action</th><th>Why It Matters</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Define success metrics (accuracy, latency, cost/request)</td><td>Objective basis for model selection</td></tr>
+<tr><td>2</td><td>Build a golden eval set from real use-case examples</td><td>Compares models on your actual data, not generic benchmarks</td></tr>
+<tr><td>3</td><td>Forecast annual cost at production volume (above)</td><td>Prevents budget surprises after launch</td></tr>
+<tr><td>4</td><td>Load-test p50/p95 latency at peak concurrency</td><td>Confirms the model meets user experience SLOs</td></tr>
+<tr><td>5</td><td>Pilot with a smaller/cheaper model first, escalate only if quality fails</td><td>Avoids over-provisioning on an expensive model</td></tr>
+<tr><td>6</td><td>Set Bedrock invocation logging + cost budget alerts</td><td>Continuous visibility once in production</td></tr>
+</tbody>
+</table>
+</div>
+
+<script>
+(function(){
+  // Model pricing per 1M tokens: [inputPrice, outputPrice]
+  window.__llmModels = [
+    {name: "Claude 3.5 Sonnet", inP: 3.00, outP: 15.00},
+    {name: "Claude 3 Haiku",    inP: 0.25, outP: 1.25},
+    {name: "Amazon Nova Pro",   inP: 0.80, outP: 3.20},
+    {name: "Llama 3.1 70B",     inP: 0.72, outP: 0.72},
+    {name: "Amazon Titan Text Lite", inP: 0.15, outP: 0.20}
+  ];
+
+  window.calcAnnualCost = function(){
+    var reqPerDay = parseFloat(document.getElementById('req-per-day').value) || 0;
+    var inTok = parseFloat(document.getElementById('in-tokens').value) || 0;
+    var outTok = parseFloat(document.getElementById('out-tokens').value) || 0;
+    var body = document.getElementById('forecast-body');
+    body.innerHTML = '';
+
+    window.__llmModels.forEach(function(m){
+      // cost per request = (inTok/1e6 * inP) + (outTok/1e6 * outP)
+      var costPerReq = (inTok/1e6 * m.inP) + (outTok/1e6 * m.outP);
+      var costPer1k = costPerReq * 1000;
+      var monthly = costPerReq * reqPerDay * 30;
+      var annual = costPerReq * reqPerDay * 365;
+
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><strong>' + m.name + '</strong></td>' +
+        '<td>$' + costPer1k.toFixed(2) + '</td>' +
+        '<td>$' + monthly.toLocaleString(undefined,{maximumFractionDigits:2}) + '</td>' +
+        '<td><strong style="color:var(--accent-yellow)">$' + annual.toLocaleString(undefined,{maximumFractionDigits:2}) + '</strong></td>';
+      body.appendChild(tr);
+    });
+  };
+
+  // Populate on load
+  calcAnnualCost();
+})();
+</script>
+
+{% include '_model_routing.html' %}

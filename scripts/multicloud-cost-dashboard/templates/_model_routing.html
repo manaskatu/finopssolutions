@@ -1,0 +1,76 @@
+<!-- Model routing section (AWS) - live Bedrock data only -->
+{% set nd = 'Currently the data is not available' %}
+{% set mr = data.ai_model_routing if data else None %}
+<div class="findings-section">
+<div class="findings-header"><h3>Model routing</h3></div>
+{% if mr and mr.has_data %}
+<p style="color:var(--text-secondary);font-size:0.82rem;margin-bottom:14px">
+Live data from this AWS account in {{ mr.region }}: Amazon Bedrock prompt routers and inference profiles, and the
+last-30-day traffic per model (CloudWatch AWS/Bedrock and Cost Explorer gross usage).
+</p>
+
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:6px 0 10px">Prompt routers available</h4>
+{% if mr.routers %}
+<table class="findings-table">
+<thead><tr><th>Router</th><th>Type</th><th>Status</th><th>Routes between</th><th>Fallback model</th></tr></thead>
+<tbody>
+{% for r in mr.routers %}
+<tr>
+<td><strong>{{ r.name }}</strong></td>
+<td>{{ r.type or nd }}</td>
+<td>{{ r.status or nd }}</td>
+<td>{{ r.models|join(', ') if r.models else nd }}</td>
+<td>{{ r.fallback_model or nd }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">Application inference profiles</h4>
+{% if mr.app_profiles %}
+<table class="findings-table">
+<thead><tr><th>Profile</th><th>Status</th><th>Models</th></tr></thead>
+<tbody>
+{% for p in mr.app_profiles %}
+<tr><td><strong>{{ p.name }}</strong></td><td>{{ p.status or nd }}</td><td>{{ p.models|join(', ') if p.models else nd }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">Live model traffic mix (last {{ mr.window.days if mr.window else 30 }} days)</h4>
+{% if mr.model_mix %}
+<table class="findings-table">
+<thead><tr><th>Model</th><th>Access path</th><th>Invocations</th><th>Share</th><th>Total tokens</th><th>Avg tokens / call</th><th>Cost</th><th>Cost / 1K calls</th><th>Avg latency (ms)</th></tr></thead>
+<tbody>
+{% for m in mr.model_mix %}
+<tr>
+<td><strong>{{ m.model_id }}</strong></td>
+<td>{{ m.access }}</td>
+<td>{{ '{:,.0f}'.format(m.invocations) }}</td>
+<td>{% if m.invocation_share is not none %}{{ '%.1f'|format(m.invocation_share) }}%{% else %}{{ nd }}{% endif %}</td>
+<td>{{ '{:,.0f}'.format(m.total_tokens) }}</td>
+<td>{% if m.avg_tokens_per_invocation is not none %}{{ '{:,.0f}'.format(m.avg_tokens_per_invocation) }}{% else %}{{ nd }}{% endif %}</td>
+<td>{% if m.cost is not none %}${{ '%.4f'|format(m.cost) }}{% else %}{{ nd }}{% endif %}</td>
+<td>{% if m.cost_per_1k_invocations is not none %}${{ '%.4f'|format(m.cost_per_1k_invocations) }}{% else %}{{ nd }}{% endif %}</td>
+<td>{% if m.avg_latency_ms is not none %}{{ '{:,.0f}'.format(m.avg_latency_ms) }}{% else %}{{ nd }}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Embedding and rerank models are excluded (they are not routing candidates); see the RAG Optimisation tab.
+Cost is shown only where Cost Explorer usage types map to the model.
+</p>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>

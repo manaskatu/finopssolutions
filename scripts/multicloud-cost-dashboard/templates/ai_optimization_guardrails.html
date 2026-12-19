@@ -1,0 +1,282 @@
+<!-- AI Optimization Database & Guardrails sub-tab -->
+<p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:20px">
+A curated database of AI infrastructure optimization tactics per hyperscaler, guardrails that support
+cost avoidance and governance, and practices that promote proactive AI cost management.
+</p>
+
+<!-- KPI summary -->
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Optimization Tactics</div>
+<div class="kpi-value">18</div>
+<div class="kpi-sub">Across compute, inference &amp; data</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Cost Guardrails</div>
+<div class="kpi-value">10</div>
+<div class="kpi-sub">Preventive &amp; detective controls</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Hyperscalers Covered</div>
+<div class="kpi-value">3</div>
+<div class="kpi-sub">AWS (primary), Azure, GCP</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Potential Savings</div>
+<div class="kpi-value">40-90%</div>
+<div class="kpi-sub">Depending on tactic applied</div>
+</div>
+</div>
+
+<!-- Section 1: AI Infrastructure Optimization Tactics per Hyperscaler -->
+<div class="findings-section">
+<div class="findings-header"><h3>AI Infrastructure Optimization Tactics &mdash; AWS</h3></div>
+<table class="findings-table">
+<thead><tr><th>Category</th><th>Tactic</th><th>AWS Service / Feature</th><th>Est. Savings</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="severity-badge critical">Compute</span></td>
+<td>Use Spot Instances for fault-tolerant training with checkpointing</td>
+<td>SageMaker Managed Spot Training</td>
+<td>up to 90%</td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">Compute</span></td>
+<td>Right-size training instances; use Graviton/Inferentia/Trainium where supported</td>
+<td>SageMaker + AWS Inferentia2 / Trainium</td>
+<td>30-50%</td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">Inference</span></td>
+<td>Scale endpoints to zero for bursty/low traffic workloads</td>
+<td>SageMaker Serverless Inference</td>
+<td>up to 90%</td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">Inference</span></td>
+<td>Consolidate multiple models onto shared hosting</td>
+<td>SageMaker Multi-Model Endpoints</td>
+<td>40-70%</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Inference</span></td>
+<td>Auto-scale endpoint instance count on invocation metrics</td>
+<td>Application Auto Scaling</td>
+<td>30-60%</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Inference</span></td>
+<td>Batch offline predictions instead of keeping live endpoints</td>
+<td>SageMaker Batch Transform</td>
+<td>50-80%</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">GenAI</span></td>
+<td>Match model to task complexity (Haiku/Titan for simple, Sonnet for complex)</td>
+<td>Amazon Bedrock model selection</td>
+<td>60-80% per request</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">GenAI</span></td>
+<td>Enable prompt caching for repeated context</td>
+<td>Bedrock Prompt Caching</td>
+<td>20-40% tokens</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">GenAI</span></td>
+<td>Use Provisioned Throughput for sustained high-volume inference</td>
+<td>Bedrock Provisioned Throughput</td>
+<td>30-50% at scale</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">GenAI</span></td>
+<td>Batch non-urgent GenAI jobs for discounted throughput</td>
+<td>Bedrock Batch Inference</td>
+<td>~50%</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Dev</span></td>
+<td>Auto-stop idle notebooks with lifecycle configs</td>
+<td>SageMaker Notebook Lifecycle Config</td>
+<td>$50-200/mo each</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Commitment</span></td>
+<td>Commit to steady ML compute for a discount</td>
+<td>SageMaker Savings Plans</td>
+<td>up to 64%</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Data</span></td>
+<td>Tier training data and artifacts to cheaper storage</td>
+<td>S3 Intelligent-Tiering / Glacier</td>
+<td>40-70% storage</td>
+</tr>
+<tr>
+<td><span class="severity-badge low">Data</span></td>
+<td>Compress and dedupe feature/training datasets</td>
+<td>S3 + Parquet/columnar formats</td>
+<td>20-50% storage</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- Cross-hyperscaler equivalents -->
+<div class="findings-section">
+<div class="findings-header"><h3>Cross-Hyperscaler Tactic Equivalents</h3></div>
+<table class="findings-table">
+<thead><tr><th>Tactic</th><th>AWS</th><th>Azure</th><th>GCP</th></tr></thead>
+<tbody>
+<tr>
+<td>Discounted interruptible training compute</td>
+<td>EC2/SageMaker Spot</td>
+<td>Azure Spot VMs / Low-Priority</td>
+<td>Preemptible / Spot VMs</td>
+</tr>
+<tr>
+<td>Purpose-built AI accelerators</td>
+<td>Inferentia2 / Trainium</td>
+<td>ND-series GPUs</td>
+<td>Cloud TPUs</td>
+</tr>
+<tr>
+<td>Scale-to-zero inference</td>
+<td>SageMaker Serverless Inference</td>
+<td>Azure ML Managed Online (scale to 0)</td>
+<td>Vertex AI / Cloud Run</td>
+</tr>
+<tr>
+<td>Managed GenAI model catalog</td>
+<td>Amazon Bedrock</td>
+<td>Azure OpenAI / AI Foundry</td>
+<td>Vertex AI Model Garden</td>
+</tr>
+<tr>
+<td>Commitment-based discounts</td>
+<td>SageMaker Savings Plans</td>
+<td>Reserved / Savings Plans</td>
+<td>Committed Use Discounts</td>
+</tr>
+<tr>
+<td>Batch inference discount</td>
+<td>Bedrock Batch Inference</td>
+<td>Azure OpenAI Batch API</td>
+<td>Vertex AI Batch Prediction</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- Section 2: AI Guardrails for Cost Avoidance & Governance -->
+<div class="findings-section">
+<div class="findings-header"><h3>AI Guardrails &mdash; Cost Avoidance &amp; Governance</h3></div>
+<table class="findings-table">
+<thead><tr><th>Type</th><th>Guardrail</th><th>Implementation</th><th>Prevents</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="severity-badge critical">Preventive</span></td>
+<td>Restrict which Bedrock models/regions can be invoked</td>
+<td>IAM policy + SCP on bedrock:InvokeModel</td>
+<td>Use of unapproved, expensive models</td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">Preventive</span></td>
+<td>Cap max training/endpoint instance types &amp; counts</td>
+<td>SCP / IAM condition keys on instance type</td>
+<td>Runaway GPU spend</td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">Preventive</span></td>
+<td>Require cost-allocation tags on all AI resources at creation</td>
+<td>Tag Policies + SCP deny on missing tags</td>
+<td>Untracked, unattributable AI spend</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Preventive</span></td>
+<td>Set per-model token/throughput quotas</td>
+<td>Bedrock quotas + application rate limiting</td>
+<td>Token blowout from loops/abuse</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Detective</span></td>
+<td>Dedicated AI/ML budget with 50/80/100% alerts</td>
+<td>AWS Budgets with service filter</td>
+<td>Silent budget overruns</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Detective</span></td>
+<td>Anomaly detection on AI/ML service spend</td>
+<td>AWS Cost Anomaly Detection</td>
+<td>Undetected cost spikes</td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Detective</span></td>
+<td>Log every model invocation with token counts</td>
+<td>Bedrock Model Invocation Logging</td>
+<td>Blind spots in usage attribution</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Detective</span></td>
+<td>Alert on idle endpoints (zero invocations, N days)</td>
+<td>CloudWatch alarm on Invocations metric</td>
+<td>Paying for unused endpoints</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Responsive</span></td>
+<td>Auto-stop idle notebooks &amp; endpoints</td>
+<td>EventBridge + Lambda automation</td>
+<td>Idle resource waste</td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Responsive</span></td>
+<td>Content/output guardrails to limit response length</td>
+<td>Bedrock Guardrails + max_tokens caps</td>
+<td>Excess output-token cost</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- Section 3: Proactive AI Cost Management Behaviors -->
+<div class="findings-section">
+<div class="findings-header"><h3>Promoting Proactive AI Cost Management</h3></div>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Forecast Before You Build</span><span class="card-score" style="color:var(--accent-yellow)">Plan</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Use the LLM Model Impact Analyzer to project annual cost at expected volume before writing production code.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Start Small, Escalate on Need</span><span class="card-score" style="color:var(--accent-green)">Right-size</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Default to the cheapest model that meets quality bars; escalate to premium models only when evals prove it necessary.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Tag Everything</span><span class="card-score" style="color:var(--accent-blue)">Attribute</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Enforce Environment / Owner / Project / CostCenter tags so every dollar of AI spend maps to a team and use case.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Review Weekly</span><span class="card-score" style="color:var(--high)">Inspect</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Add AI/ML spend to the weekly FinOps review; investigate any week-over-week spike above threshold.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Set Budgets &amp; Alerts</span><span class="card-score" style="color:var(--critical)">Guard</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Every AI workload gets a budget with 50/80/100% alerts before it reaches production.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Automate Cleanup</span><span class="card-score" style="color:var(--accent-green)">Automate</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Auto-stop idle notebooks and endpoints; make waste removal the default, not a manual chore.</p>
+</div>
+</div>
+
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">Proactive Culture Maturity Model</h4>
+<table class="findings-table">
+<thead><tr><th>Level</th><th>Behavior</th><th>Signal</th></tr></thead>
+<tbody>
+<tr><td><span class="severity-badge critical">1 &mdash; Reactive</span></td><td>Costs reviewed only after the bill arrives</td><td>Surprise overruns, no tagging</td></tr>
+<tr><td><span class="severity-badge high">2 &mdash; Aware</span></td><td>Dashboards exist; spend is visible but not owned</td><td>Visibility without accountability</td></tr>
+<tr><td><span class="severity-badge medium">3 &mdash; Managed</span></td><td>Budgets, alerts, and tags enforced per workload</td><td>Guardrails in place, alerts acted on</td></tr>
+<tr><td><span class="severity-badge low">4 &mdash; Proactive</span></td><td>Cost forecast and model eval done before launch</td><td>Optimization built into design</td></tr>
+<tr><td><span class="severity-badge low">5 &mdash; Optimized</span></td><td>Continuous automated optimization &amp; cleanup</td><td>Waste auto-removed, spend predictable</td></tr>
+</tbody>
+</table>
+</div>

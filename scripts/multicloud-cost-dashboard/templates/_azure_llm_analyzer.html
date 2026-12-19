@@ -1,0 +1,35 @@
+<!-- Azure LLM Model Impact Analyzer (Azure OpenAI / Cognitive Services spend) -->
+{% set ai = data.azure_ai_services if data else None %}
+{% if ai and ai.has_data and ai.services %}
+<div class="findings-section">
+<div class="findings-header"><h3>Azure OpenAI &amp; Cognitive Services Cost Impact</h3></div>
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Current Month</th><th>Last Month</th><th>Change</th></tr></thead>
+<tbody>
+{% for svc in ai.services %}
+<tr>
+<td><strong>{{ svc.service }}</strong></td>
+<td>${{ "%.2f"|format(svc.current_month) }}</td>
+<td>${{ "%.2f"|format(svc.last_month) }}</td>
+<td>
+{% if svc.change_pct > 0 %}
+<span style="color:var(--critical)">+{{ svc.change_pct }}%</span>
+{% elif svc.change_pct < 0 %}
+<span style="color:var(--accent-green)">{{ svc.change_pct }}%</span>
+{% else %}
+<span style="color:var(--text-secondary)">0%</span>
+{% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state"><p>There is not enough data</p></div>
+{% endif %}
+
+<div class="findings-section">
+<div class="findings-header"><h3>Model routing</h3></div>
+<div class="empty-state"><p>Currently the data is not available</p></div>
+</div>

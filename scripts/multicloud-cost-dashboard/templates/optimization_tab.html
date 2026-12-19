@@ -1,0 +1,82 @@
+<!-- Optimization Recommendations Tab -->
+{% if data %}
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Total Recommendations</div>
+<div class="kpi-value">{{ data.optimization.count }}</div>
+<div class="kpi-sub">{{ 'From Compute Optimizer' if current_provider != 'azure' else 'From Azure Advisor' }}</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Potential Monthly Savings</div>
+<div class="kpi-value">${{ "%.2f"|format(data.optimization.recommendations|map(attribute='monthly_savings')|list|sum) }}</div>
+<div class="kpi-sub">If all recommendations applied</div>
+</div>
+{% if current_provider != 'azure' %}
+<div class="kpi-card">
+<div class="kpi-label">Savings Plans Coverage</div>
+<div class="kpi-value">{{ data.savings_plans.coverage_pct }}%</div>
+<div class="kpi-sub">Last 30 days average</div>
+</div>
+{% endif %}
+<div class="kpi-card">
+<div class="kpi-label">Cost Allocation Tags</div>
+<div class="kpi-value">{{ data.tags_coverage.active_tags }}</div>
+<div class="kpi-sub">Active tags configured</div>
+</div>
+</div>
+
+<!-- FinOps Intelligence Sources -->
+{% if current_provider != 'azure' %}
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">AWS Cost Optimization Hub</span><span class="card-score" style="color:var(--accent-blue)">Active</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Aggregates recommendations from multiple AWS services into unified view</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">AWS Compute Optimizer</span><span class="card-score" style="color:var(--accent-blue)">Active</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">ML-based rightsizing for EC2, EBS, Lambda, ECS</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Savings Plans & RI</span><span class="card-score" style="color:var(--accent-green)">{{ data.savings_plans.coverage_pct }}%</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Coverage and utilization analysis</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">AWS Trusted Advisor</span><span class="card-score" style="color:var(--accent-blue)">Active</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Cost optimization checks across idle resources</p>
+</div>
+</div>
+{% else %}
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Azure Advisor (Cost)</span><span class="card-score" style="color:var(--accent-blue)">Active</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Azure Advisor cost recommendations for this subscription</p>
+</div>
+</div>
+{% endif %}
+
+<!-- Recommendations Table -->
+<div class="findings-section">
+<div class="findings-header"><h3>Rightsizing & Optimization Recommendations</h3></div>
+{% if data.optimization.recommendations %}
+<table class="findings-table">
+<thead><tr><th>Type</th><th>Resource</th><th>Current</th><th>Recommended</th><th>Finding</th><th>Savings/mo</th></tr></thead>
+<tbody>
+{% for rec in data.optimization.recommendations %}
+<tr>
+<td><span class="severity-badge medium">{{ rec.resource_type }}</span></td>
+<td><span class="resource-tag">{{ rec.resource_id }}</span></td>
+<td>{{ rec.current }}</td>
+<td>{{ rec.recommended }}</td>
+<td>{{ rec.finding }}</td>
+<td><strong>${{ "%.2f"|format(rec.monthly_savings) }}</strong></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>No rightsizing recommendations available. Resources may already be optimally sized, or Compute Optimizer needs more data (7+ days).</p></div>
+{% endif %}
+</div>
+{% else %}
+<div class="empty-state"><h2>No Data Available</h2><p>Click "Refresh Data" to collect optimization recommendations.</p></div>
+{% endif %}

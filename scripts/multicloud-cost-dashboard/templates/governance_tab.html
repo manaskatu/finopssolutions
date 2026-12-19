@@ -1,0 +1,243 @@
+<!-- Governance & Budgets Tab -->
+{% if data %}
+{% set nd = 'Currently there is no data available' %}
+{% set gd = data.governance_details if data.governance_details is defined else None %}
+{% set is_azure = (current_provider == 'azure') %}
+<style>
+html{scroll-behavior:smooth}
+a.gov-link{display:block;text-decoration:none;color:inherit;height:100%}
+a.gov-link:hover > .kpi-card, a.gov-link:hover > .category-card{border-color:var(--accent-blue);cursor:pointer}
+a.gov-link:focus-visible{outline:2px solid var(--accent-blue);outline-offset:2px;border-radius:12px}
+.gov-section{scroll-margin-top:90px}
+.gov-section:target{outline:1px solid var(--accent-blue);outline-offset:4px;border-radius:8px}
+.gov-top{font-size:0.78rem;float:right}
+.gov-top a{color:var(--accent-blue);text-decoration:none}
+</style>
+<div class="kpi-grid">
+<a class="gov-link" href="#sec-budgets" title="Go to Budget Status"><div class="kpi-card">
+<div class="kpi-label">Active Budgets</div>
+<div class="kpi-value">{{ data.budgets.count }}</div>
+<div class="kpi-sub">{{ 'AWS Budgets configured' if current_provider != 'azure' else 'Azure Budgets configured' }}</div>
+</div></a>
+<a class="gov-link" href="#sec-tags" title="Go to Cost Allocation Tags"><div class="kpi-card">
+<div class="kpi-label">Cost Allocation Tags</div>
+<div class="kpi-value">{{ data.tags_coverage.active_tags }}</div>
+<div class="kpi-sub">Active allocation tags</div>
+</div></a>
+{% if current_provider != 'azure' %}
+<a class="gov-link" href="#sec-savings" title="Go to Savings Plans Coverage"><div class="kpi-card">
+<div class="kpi-label">Savings Plans Coverage</div>
+<div class="kpi-value">{{ data.savings_plans.coverage_pct }}%</div>
+<div class="kpi-sub">Commitment-based discount</div>
+</div></a>
+{% endif %}
+<a class="gov-link" href="#sec-forecast" title="Go to Monthly Forecast"><div class="kpi-card">
+<div class="kpi-label">Monthly Forecast</div>
+<div class="kpi-value">${{ "%.2f"|format(data.forecast.total) }}</div>
+<div class="kpi-sub">Projected remaining</div>
+</div></a>
+</div>
+
+<!-- Governance Framework -->
+<div class="categories-grid">
+<a class="gov-link" href="#sec-budgets" title="Go to Budget Status"><div class="category-card">
+<div class="card-header"><span class="card-title">{{ 'AWS Budgets' if current_provider != 'azure' else 'Azure Budgets' }}</span><span class="card-score" style="color:var(--accent-green)">{{ data.budgets.count }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Set custom budgets with threshold alerts for cost and usage</p>
+</div></a>
+<a class="gov-link" href="#sec-chargeback" title="Go to Chargeback / Showback"><div class="category-card">
+<div class="card-header"><span class="card-title">Chargeback / Showback</span><span class="card-score" style="color:var(--accent-blue)">Tags</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Cost allocation via tags for business unit attribution</p>
+</div></a>
+<a class="gov-link" href="#sec-cur" title="Go to Business Unit Reports"><div class="category-card">
+<div class="card-header"><span class="card-title">Business Unit Reports</span><span class="card-score" style="color:var(--accent-blue)">CUR</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">{{ 'Detailed reporting via Cost & Usage Report and Athena' if current_provider != 'azure' else 'Detailed reporting via Azure Cost Management exports' }}</p>
+</div></a>
+<a class="gov-link" href="#sec-forecast" title="Go to Forecasting"><div class="category-card">
+<div class="card-header"><span class="card-title">Forecasting</span><span class="card-score" style="color:var(--accent-yellow)">${{ "%.0f"|format(data.forecast.total) }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">ML-based spend forecasting and trend analysis</p>
+</div></a>
+</div>
+
+<!-- Budgets Table -->
+<div class="findings-section gov-section" id="sec-budgets">
+<div class="findings-header"><h3>Budget Status</h3></div>
+{% if data.budgets['items'] %}
+<table class="findings-table">
+<thead><tr><th>Budget Name</th><th>Type</th><th>Limit</th><th>Actual</th><th>% Used</th><th>Status</th></tr></thead>
+<tbody>
+{% for b in data.budgets['items'] %}
+<tr>
+<td><strong>{{ b.name }}</strong></td>
+<td>{{ b.type }}</td>
+<td>${{ "%.2f"|format(b.limit) }}</td>
+<td>${{ "%.2f"|format(b.actual) }}</td>
+<td>
+<div class="cost-bar"><div class="cost-bar-fill" style="width:{{ b.pct_used|int }}%;background:{% if b.pct_used > 90 %}var(--critical){% elif b.pct_used > 70 %}var(--high){% else %}var(--accent-green){% endif %}"></div></div>
+{{ b.pct_used }}%
+</td>
+<td><span class="severity-badge {% if b.pct_used > 90 %}critical{% elif b.pct_used > 70 %}high{% else %}low{% endif %}">{% if b.pct_used > 90 %}OVER{% elif b.pct_used > 70 %}WARNING{% else %}OK{% endif %}</span></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<!-- Cost Allocation Tags -->
+<div class="findings-section gov-section" id="sec-tags">
+<div class="findings-header"><h3>Cost Allocation Tags</h3></div>
+{% if gd and gd.tags %}
+<table class="findings-table">
+<thead><tr><th>Tag key</th><th>Type</th><th>Status</th>{% if is_azure %}<th>Tagged resources</th>{% else %}<th>Last updated</th>{% endif %}</tr></thead>
+<tbody>
+{% for t in gd.tags %}
+<tr>
+<td><strong>{{ t.key }}</strong></td>
+<td>{{ t.type or nd }}</td>
+<td>{{ t.status or nd }}</td>
+<td>{% if is_azure %}{{ t.resources if t.resources is not none else nd }}{% else %}{{ t.last_updated or nd }}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+{% if current_provider != 'azure' %}
+<!-- Savings Plans Coverage -->
+<div class="findings-section gov-section" id="sec-savings">
+<div class="findings-header"><h3>Savings Plans Coverage</h3></div>
+{% set sp = gd.savings_plans if gd and gd.savings_plans else None %}
+{% if sp and (sp.coverage_by_service or sp.utilization) %}
+<p style="color:var(--text-secondary);font-size:0.82rem;margin-bottom:12px">Last 30 days ({{ sp.window.start }} to {{ sp.window.end }}). Overall coverage: <strong>{{ data.savings_plans.coverage_pct }}%</strong></p>
+{% if sp.utilization %}
+<div class="categories-grid" style="margin-bottom:16px">
+<div class="category-card"><div class="card-header"><span class="card-title">Utilization</span><span class="card-score" style="color:var(--accent-blue)">{{ '%.1f'|format(sp.utilization.utilization_pct) }}%</span></div></div>
+<div class="category-card"><div class="card-header"><span class="card-title">Total commitment</span><span class="card-score" style="color:var(--accent-blue)">${{ '%.2f'|format(sp.utilization.total_commitment) }}</span></div></div>
+<div class="category-card"><div class="card-header"><span class="card-title">Unused commitment</span><span class="card-score" style="color:var(--accent-yellow)">${{ '%.2f'|format(sp.utilization.unused_commitment) }}</span></div></div>
+<div class="category-card"><div class="card-header"><span class="card-title">Net savings</span><span class="card-score" style="color:var(--accent-green)">${{ '%.2f'|format(sp.utilization.net_savings) }}</span></div></div>
+</div>
+{% endif %}
+{% if sp.coverage_by_service %}
+<table class="findings-table">
+<thead><tr><th>Service</th><th>On-demand spend</th><th>Covered by Savings Plans</th><th>Coverage</th></tr></thead>
+<tbody>
+{% for s in sp.coverage_by_service %}
+<tr><td><strong>{{ s.service }}</strong></td><td>${{ '%.2f'|format(s.on_demand) }}</td><td>${{ '%.2f'|format(s.covered) }}</td><td>{{ '%.1f'|format(s.coverage_pct) }}%</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+{% endif %}
+
+<!-- Monthly Forecast -->
+<div class="findings-section gov-section" id="sec-forecast">
+<div class="findings-header"><h3>Monthly Forecast</h3></div>
+{% set fc = gd.forecast if gd and gd.forecast else None %}
+{% if fc and (fc.projected is not none or fc.history) %}
+<div class="categories-grid" style="margin-bottom:16px">
+<div class="category-card"><div class="card-header"><span class="card-title">Month to date</span><span class="card-score" style="color:var(--accent-blue)">{% if fc.mtd is not none %}${{ '%.2f'|format(fc.mtd) }}{% else %}n/a{% endif %}</span></div></div>
+<div class="category-card"><div class="card-header"><span class="card-title">Projected remaining</span><span class="card-score" style="color:var(--accent-yellow)">{% if fc.remaining is not none %}${{ '%.2f'|format(fc.remaining) }}{% else %}n/a{% endif %}</span></div></div>
+<div class="category-card"><div class="card-header"><span class="card-title">Projected month total</span><span class="card-score" style="color:var(--accent-yellow)">{% if fc.projected is not none %}${{ '%.2f'|format(fc.projected) }}{% else %}n/a{% endif %}</span></div></div>
+<div class="category-card"><div class="card-header"><span class="card-title">Last month</span><span class="card-score" style="color:var(--text-secondary)">{% if fc.last_month is not none %}${{ '%.2f'|format(fc.last_month) }}{% else %}n/a{% endif %}</span></div></div>
+</div>
+{% if fc.scope %}<p style="color:var(--text-secondary);font-size:0.78rem;margin-bottom:12px">{{ fc.scope }} cost (all regions).</p>{% endif %}
+{% if fc.lower is not none %}
+<p style="color:var(--text-secondary);font-size:0.82rem;margin-bottom:12px">80% prediction interval for the remaining spend: ${{ '%.2f'|format(fc.lower) }} to ${{ '%.2f'|format(fc.upper) }}</p>
+{% endif %}
+{% if fc.history %}
+<table class="findings-table">
+<thead><tr><th>Month</th><th>Cost</th><th>Note</th></tr></thead>
+<tbody>
+{% for h in fc.history %}
+<tr><td><strong>{{ h.month }}</strong></td><td>${{ '%.2f'|format(h.cost) }}</td><td>{{ 'Month to date' if h.partial else 'Full month' }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<!-- Chargeback / Showback -->
+<div class="findings-section gov-section" id="sec-chargeback">
+<div class="findings-header"><h3>Chargeback / Showback</h3></div>
+{% if gd and gd.chargeback %}
+<p style="color:var(--text-secondary);font-size:0.82rem;margin-bottom:12px">Month-to-date cost attributed by tag. Spend without a tag value is shown as unallocated.</p>
+{% for cb in gd.chargeback %}
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:14px 0 8px">Tag: {{ cb.tag_key }}
+<span style="color:var(--text-secondary);font-size:0.8rem;font-weight:normal"> &middot; allocated {% if cb.allocated_pct is not none %}{{ '%.1f'|format(cb.allocated_pct) }}%{% else %}n/a{% endif %}, unallocated ${{ '%.2f'|format(cb.untagged_cost) }}</span></h4>
+{% if cb['values'] %}
+<table class="findings-table">
+<thead><tr><th>{{ cb.tag_key }} value</th><th>Cost (MTD)</th><th>Share of spend</th></tr></thead>
+<tbody>
+{% for v in cb['values'] %}
+<tr><td><strong>{{ v.value }}</strong></td><td>${{ '%.2f'|format(v.cost) }}</td><td>{% if v.share is not none %}{{ '%.1f'|format(v.share) }}%{% else %}n/a{% endif %}</td></tr>
+{% endfor %}
+<tr><td><em>Unallocated (no tag value)</em></td><td>${{ '%.2f'|format(cb.untagged_cost) }}</td><td>{% if cb.allocated_pct is not none %}{{ '%.1f'|format(100 - cb.allocated_pct) }}%{% else %}n/a{% endif %}</td></tr>
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+{% endfor %}
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<!-- Business Unit Reports (CUR / Cost Management exports) -->
+<div class="findings-section gov-section" id="sec-cur">
+<div class="findings-header"><h3>Business Unit Reports &mdash; {{ 'Cost & Usage Reports' if current_provider != 'azure' else 'Cost Management Exports' }}</h3></div>
+{% set cur = gd.cur if gd and gd.cur else None %}
+{% if cur and (cur.reports or cur.exports) %}
+{% if cur.reports %}
+<table class="findings-table">
+<thead><tr><th>Report</th><th>Granularity</th><th>Format</th><th>S3 location</th><th>Athena integration</th></tr></thead>
+<tbody>
+{% for r in cur.reports %}
+<tr>
+<td><strong>{{ r.name }}</strong></td>
+<td>{{ r.time_unit or nd }}</td>
+<td>{{ r.format or nd }}{% if r.compression %} / {{ r.compression }}{% endif %}</td>
+<td>{% if r.bucket %}s3://{{ r.bucket }}/{{ r.prefix or '' }}{% else %}{{ nd }}{% endif %}</td>
+<td>{{ 'Yes' if r.artifacts and 'ATHENA' in r.artifacts else 'No' }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% if cur.exports %}
+<table class="findings-table" style="margin-top:16px">
+{% if is_azure %}
+<thead><tr><th>Export</th><th>Status</th><th>Recurrence</th><th>Type</th><th>Container</th><th>Last run</th></tr></thead>
+<tbody>
+{% for e in cur.exports %}
+<tr><td><strong>{{ e.name }}</strong></td><td>{{ e.status or nd }}</td><td>{{ e.recurrence or nd }}</td><td>{{ e.type or nd }}</td><td>{{ e.container or nd }}</td><td>{{ e.last_run or nd }}</td></tr>
+{% endfor %}
+{% else %}
+<thead><tr><th>Data Export</th><th>Status</th><th>Last refreshed</th></tr></thead>
+<tbody>
+{% for e in cur.exports %}
+<tr><td><strong>{{ e.name }}</strong></td><td>{{ e.status or nd }}</td><td>{{ e.last_refreshed or nd }}</td></tr>
+{% endfor %}
+{% endif %}
+</tbody>
+</table>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+{% else %}
+<div class="empty-state"><h2>No Data Available</h2><p>Click "Refresh Data" to collect governance data.</p></div>
+{% endif %}

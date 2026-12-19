@@ -1,0 +1,11 @@
+*.pem
+*.key
+*.ppk
+*.pfx
+.env
+.env.*
+credentials
+__pycache__/
+*.pyc
+*.local.json
+

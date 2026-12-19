@@ -1,0 +1,104 @@
+<!-- RAG Optimisation sub-tab (AWS) - live data only -->
+{% set nd = 'Currently the data is not available' %}
+{% set rag = data.ai_rag if data else None %}
+{% if rag %}
+<p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:16px">
+Live Retrieval-Augmented Generation (RAG) resources and spend in this AWS account, region {{ rag.region }}.
+</p>
+
+<div class="findings-section">
+<div class="findings-header"><h3>Bedrock Knowledge Bases</h3></div>
+{% if rag.knowledge_bases %}
+<table class="findings-table">
+<thead><tr><th>Knowledge base</th><th>Status</th><th>Embedding model</th><th>Vector store</th><th>Data sources</th><th>Updated</th></tr></thead>
+<tbody>
+{% for kb in rag.knowledge_bases %}
+<tr>
+<td><strong>{{ kb.name }}</strong></td>
+<td>{{ kb.status or nd }}</td>
+<td>{{ kb.embedding_model or nd }}</td>
+<td>{{ kb.vector_store or nd }}</td>
+<td>{% if kb.data_sources is not none %}{{ kb.data_sources }}{% else %}{{ nd }}{% endif %}</td>
+<td>{{ kb.updated_at or nd }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<div class="findings-section">
+<div class="findings-header"><h3>Vector Stores &amp; Search Indexes</h3></div>
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:6px 0 10px">OpenSearch Serverless collections</h4>
+{% if rag.vector_collections %}
+<table class="findings-table">
+<thead><tr><th>Collection</th><th>Type</th><th>Status</th></tr></thead>
+<tbody>
+{% for c in rag.vector_collections %}
+<tr><td><strong>{{ c.name }}</strong></td><td>{{ c.type or nd }}</td><td>{{ c.status or nd }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">Amazon Kendra indexes</h4>
+{% if rag.kendra_indexes %}
+<table class="findings-table">
+<thead><tr><th>Index</th><th>Edition</th><th>Status</th></tr></thead>
+<tbody>
+{% for i in rag.kendra_indexes %}
+<tr><td><strong>{{ i.name }}</strong></td><td>{{ i.edition or nd }}</td><td>{{ i.status or nd }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<div class="findings-section">
+<div class="findings-header"><h3>Embedding Model Usage (last {{ rag.window.days if rag.window else 30 }} days)</h3></div>
+{% if rag.embedding_models %}
+<table class="findings-table">
+<thead><tr><th>Embedding model</th><th>Invocations</th><th>Input tokens</th><th>Avg latency (ms)</th></tr></thead>
+<tbody>
+{% for e in rag.embedding_models %}
+<tr>
+<td><strong>{{ e.model_id }}</strong></td>
+<td>{{ '{:,.0f}'.format(e.invocations) }}</td>
+<td>{{ '{:,.0f}'.format(e.input_tokens) }}</td>
+<td>{% if e.avg_latency_ms is not none %}{{ '{:,.0f}'.format(e.avg_latency_ms) }}{% else %}{{ nd }}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Embedding cost (Cost Explorer gross usage):
+{% if rag.embedding_cost is not none %}<strong>${{ '%.4f'|format(rag.embedding_cost) }}</strong>{% else %}{{ nd }}{% endif %}
+</p>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<div class="findings-section">
+<div class="findings-header"><h3>RAG Infrastructure Spend (last {{ rag.window.days if rag.window else 30 }} days)</h3></div>
+{% if rag.service_costs %}
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Cost (gross usage)</th></tr></thead>
+<tbody>
+{% for s in rag.service_costs %}
+<tr><td><strong>{{ s.service }}</strong></td><td>${{ '%.2f'|format(s.cost) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}

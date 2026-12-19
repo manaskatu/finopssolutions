@@ -1,0 +1,7 @@
+# Same versions as the EC2 deployment (requirements.txt) plus the serverless pieces.
+flask==3.0.3
+boto3==1.43.111
+requests==2.32.3
+apig-wsgi==2.20.0
+PyJWT==2.10.1
+cryptography==44.0.3

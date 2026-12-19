@@ -1,0 +1,289 @@
+<!-- FinOps for AI Tab -->
+{% set active_subtab = subtab if subtab else 'overview' %}
+{% set eff_subtab = 'overview' if (active_subtab == 'unit-economics' and current_provider == 'azure') else active_subtab %}
+
+<!-- Sub-tab navigation -->
+<div class="subtabs">
+{% if current_provider != 'azure' %}<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}&subtab=unit-economics" class="subtab {{ 'active' if active_subtab == 'unit-economics' }}">AI Unit Economics</a>{% endif %}
+<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}&subtab=overview" class="subtab {{ 'active' if eff_subtab == 'overview' }}">AI/ML Cost Overview</a>
+<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}&subtab=llm-analyzer" class="subtab {{ 'active' if active_subtab == 'llm-analyzer' }}">LLM Model Impact Analyzer</a>
+<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}&subtab=guardrails" class="subtab {{ 'active' if active_subtab == 'guardrails' }}">AI Optimization Database &amp; Guardrails</a>
+<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}&subtab=rag-optimisation" class="subtab {{ 'active' if active_subtab == 'rag-optimisation' }}">RAG Optimisation</a>
+<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}&subtab=token-optimization" class="subtab {{ 'active' if active_subtab == 'token-optimization' }}">AI Token Optimization</a>
+<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}&subtab=ai-anomalies" class="subtab {{ 'active' if active_subtab == 'ai-anomalies' }}">AI Anomalies Detection</a>
+</div>
+
+{% if eff_subtab == 'unit-economics' %}
+{% include 'ai_unit_economics.html' %}
+{% elif eff_subtab == 'llm-analyzer' %}
+{% if current_provider == 'azure' %}{% include '_azure_llm_analyzer.html' %}{% else %}{% include 'llm_model_analyzer.html' %}{% endif %}
+{% elif eff_subtab == 'guardrails' %}
+{% if current_provider == 'azure' %}{% include '_azure_guardrails.html' %}{% else %}{% include 'ai_optimization_guardrails.html' %}{% endif %}
+{% elif eff_subtab == 'rag-optimisation' %}
+{% if current_provider == 'azure' %}<div class="empty-state"><p>Currently the data is not available</p></div>{% else %}{% include 'ai_rag_optimisation.html' %}{% endif %}
+{% elif eff_subtab == 'ai-anomalies' %}
+{% if current_provider == 'azure' %}<div class="empty-state"><p>Currently there is no data available</p></div>{% else %}{% include 'ai_anomalies_detection.html' %}{% endif %}
+{% elif eff_subtab == 'token-optimization' %}
+{% if current_provider == 'azure' %}{% include '_azure_token_optimization.html' %}{% else %}{% include 'ai_token_optimization.html' %}{% endif %}
+{% else %}
+<!-- Default: AI/ML Cost Overview -->
+{% if data and data.ai_ml_costs %}
+{% set ai = data.ai_ml_costs %}
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">AI/ML Spend (MTD)</div>
+<div class="kpi-value">${{ "%.2f"|format(ai.total_current_month) }}</div>
+<div class="kpi-sub">Current month to date</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Last Month Total</div>
+<div class="kpi-value">${{ "%.2f"|format(ai.total_last_month) }}</div>
+<div class="kpi-sub">Full previous month</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">AI/ML Forecast</div>
+<div class="kpi-value">${{ "%.2f"|format(ai.forecast.total) }}</div>
+<div class="kpi-sub">Projected remaining this month</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Active AI Services</div>
+<div class="kpi-value">{{ ai.services|selectattr('current_month', 'gt', 0)|list|length }}</div>
+<div class="kpi-sub">{{ 'Out of 14 tracked services' if current_provider != 'azure' else 'With cost this month' }}</div>
+</div>
+</div>
+
+<!-- AI/ML Service Cost Breakdown -->
+<div class="findings-section">
+<div class="findings-header"><h3>AI/ML Service Cost Breakdown</h3></div>
+{% if ai.services %}
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Current Month</th><th>Last Month</th><th>Change</th><th>Trend</th></tr></thead>
+<tbody>
+{% for svc in ai.services %}
+{% if svc.current_month > 0 or svc.last_month > 0 %}
+<tr>
+<td><strong>{{ svc.service }}</strong></td>
+<td>${{ "%.2f"|format(svc.current_month) }}</td>
+<td>${{ "%.2f"|format(svc.last_month) }}</td>
+<td>
+{% if svc.change_pct > 0 %}
+<span style="color:var(--critical)">+{{ svc.change_pct }}%</span>
+{% elif svc.change_pct < 0 %}
+<span style="color:var(--accent-green)">{{ svc.change_pct }}%</span>
+{% else %}
+<span style="color:var(--text-secondary)">0%</span>
+{% endif %}
+</td>
+<td>
+{% if svc.change_pct > 20 %}
+<span class="severity-badge critical">SPIKE</span>
+{% elif svc.change_pct > 0 %}
+<span class="severity-badge high">UP</span>
+{% elif svc.change_pct < -10 %}
+<span class="severity-badge low">DOWN</span>
+{% else %}
+<span class="severity-badge medium">STABLE</span>
+{% endif %}
+</td>
+</tr>
+{% endif %}
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{% if current_provider != 'azure' %}No AI/ML service costs detected in this region. AI services may be running in other regions (typically us-east-1 or us-west-2).{% else %}No Azure OpenAI or Cognitive Services costs detected for this subscription and region.{% endif %}</p></div>
+{% endif %}
+</div>
+
+<!-- 6-Month AI/ML Trend -->
+{% if ai.monthly_trend %}
+<div class="findings-section">
+<div class="findings-header"><h3>6-Month AI/ML Cost Trend</h3></div>
+<div class="chart-card" style="border:none;padding:0">
+<div class="chart-container" style="height:200px">
+<canvas id="aiTrendChart"></canvas>
+</div>
+</div>
+</div>
+<script>
+(function(){
+var ctx = document.getElementById('aiTrendChart');
+if(ctx){
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: [{% for m in ai.monthly_trend %}"{{ m.month }}"{% if not loop.last %},{% endif %}{% endfor %}],
+    datasets: [{
+      label: 'AI/ML Cost ($)',
+      data: [{% for m in ai.monthly_trend %}{{ m.cost }}{% if not loop.last %},{% endif %}{% endfor %}],
+      backgroundColor: 'rgba(79,195,247,0.6)',
+      borderColor: 'rgba(79,195,247,1)',
+      borderWidth: 1
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#e6edf3' } } },
+    scales: {
+      y: { ticks: { color: '#9aa0a6', callback: function(v){return '$'+v} }, grid: { color: 'rgba(45,58,74,0.5)' } },
+      x: { ticks: { color: '#9aa0a6' }, grid: { display: false } }
+    }
+  }
+});
+}
+})();
+</script>
+{% endif %}
+
+{% if current_provider != 'azure' %}
+<!-- SageMaker Inventory -->
+<div class="findings-section">
+<div class="findings-header"><h3>SageMaker Resources ({{ data.region }})</h3></div>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Endpoints (InService)</span><span class="card-score" style="color:{% if ai.sagemaker.endpoints %}var(--accent-blue){% else %}var(--text-secondary){% endif %}">{{ ai.sagemaker.endpoints|length }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Real-time inference endpoints (billed per hour while active)</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Training Jobs (Recent)</span><span class="card-score" style="color:{% if ai.sagemaker.training_jobs %}var(--accent-blue){% else %}var(--text-secondary){% endif %}">{{ ai.sagemaker.training_jobs|length }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Recently completed training jobs (billed by instance-second)</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Notebook Instances</span><span class="card-score" style="color:{% if ai.sagemaker.notebook_instances %}var(--accent-yellow){% else %}var(--text-secondary){% endif %}">{{ ai.sagemaker.notebook_instances|length }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Managed Jupyter notebooks (billed while running, even if idle)</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Models Registered</span><span class="card-score" style="color:var(--text-secondary)">{{ ai.sagemaker.models_count }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Model artifacts in SageMaker Model Registry</p>
+</div>
+</div>
+
+{% if ai.sagemaker.endpoints %}
+<table class="findings-table" style="margin-top:16px">
+<thead><tr><th>Endpoint Name</th><th>Status</th><th>Created</th></tr></thead>
+<tbody>
+{% for ep in ai.sagemaker.endpoints %}
+<tr>
+<td><span class="resource-tag">{{ ep.name }}</span></td>
+<td><span class="severity-badge low">{{ ep.status }}</span></td>
+<td style="color:var(--text-secondary);font-size:0.82rem">{{ ep.created[:19] }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+
+{% if ai.sagemaker.notebook_instances %}
+<table class="findings-table" style="margin-top:16px">
+<thead><tr><th>Notebook Name</th><th>Instance Type</th><th>Status</th></tr></thead>
+<tbody>
+{% for nb in ai.sagemaker.notebook_instances %}
+<tr>
+<td><span class="resource-tag">{{ nb.name }}</span></td>
+<td>{{ nb.instance_type }}</td>
+<td>
+{% if nb.status == 'InService' %}
+<span class="severity-badge high">RUNNING</span>
+{% elif nb.status == 'Stopped' %}
+<span class="severity-badge low">STOPPED</span>
+{% else %}
+<span class="severity-badge medium">{{ nb.status }}</span>
+{% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+</div>
+
+<!-- Bedrock Info -->
+<div class="findings-section">
+<div class="findings-header"><h3>Amazon Bedrock ({{ data.region }})</h3></div>
+{% if ai.bedrock.available %}
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Foundation Models Available</span><span class="card-score" style="color:var(--accent-blue)">{{ ai.bedrock.total_models }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Models accessible in this region (billed per token/image)</p>
+</div>
+{% for provider in ai.bedrock.by_provider[:4] %}
+<div class="category-card">
+<div class="card-header"><span class="card-title">{{ provider.provider }}</span><span class="card-score" style="color:var(--text-secondary)">{{ provider.count }}</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Foundation models from {{ provider.provider }}</p>
+</div>
+{% endfor %}
+</div>
+{% else %}
+<div class="empty-state"><p>Amazon Bedrock is not available in {{ data.region }}, or access has not been enabled. Bedrock is typically available in us-east-1, us-west-2, and eu-west-1.</p></div>
+{% endif %}
+</div>
+
+<!-- AI Services Tracked -->
+<div class="findings-section">
+<div class="findings-header"><h3>14 AI/ML Services Tracked</h3></div>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon SageMaker</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">End-to-end ML: training, hosting, notebooks, processing, pipelines</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Bedrock</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Generative AI: foundation models, fine-tuning, agents, knowledge bases</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Rekognition</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Computer vision: image/video analysis, face detection, content moderation</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Comprehend</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">NLP: sentiment analysis, entity extraction, topic modeling</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Textract</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Document analysis: OCR, table/form extraction, intelligent parsing</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Polly</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Text-to-speech: neural voices, SSML, real-time streaming</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Translate</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Machine translation: real-time and batch document translation</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Transcribe</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Speech-to-text: real-time transcription, custom vocabulary</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Lex</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Conversational AI: chatbots, voice bots, dialog management</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Personalize</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">ML recommendations: real-time personalization, campaign management</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Forecast</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Time-series forecasting: demand planning, resource forecasting</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Kendra</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Intelligent search: enterprise document search, FAQ extraction</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon CodeWhisperer</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">AI coding assistant: code generation, security scanning</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Amazon Q</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Enterprise AI assistant: business intelligence, code transformation</p>
+</div>
+</div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="empty-state"><h2>No AI/ML Cost Data Available</h2><p>Click "Refresh Data" to collect AI/ML service cost data for this region.<br>AI services are typically concentrated in us-east-1 and us-west-2.</p></div>
+{% endif %}
+{% endif %}
+<!-- end sub-tab routing -->

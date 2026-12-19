@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Cloud Cost Optimization</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="header">
+<div class="provider-selector">
+<label for="provider-select">Cloud Providers:</label>
+<select id="provider-select" onchange="switchProvider(this.value)">
+<option value="aws" {{ 'selected' if current_provider == 'aws' }}>AWS</option>
+<option value="azure" {{ 'selected' if current_provider == 'azure' }}>Azure</option>
+<option value="gcp" {{ 'selected' if current_provider == 'gcp' }}>GCP</option>
+<option value="oci" {{ 'selected' if current_provider == 'oci' }}>OCI</option>
+</select>
+</div>
+<h1>Multi-Cloud Cost Optimization</h1>
+<div class="header-meta">
+<div class="region-selector">
+<label for="region-select">Region:</label>
+<select id="region-select" onchange="switchRegion(this.value)">
+{% for r in provider_regions[current_provider] -%}
+<option value="{{ r.code }}" {{ 'selected' if current_region == r.code }}>{{ r.name }}</option>
+{% endfor -%}
+</select>
+</div>
+<script id="provider-regions" type="application/json">{{ provider_regions_json|safe }}</script>
+{% if data %}
+<span>Last scan: {{ data.collected_at[:19] }}Z</span>
+{% else %}
+<span>No data for this region</span>
+{% endif %}
+<button class="btn-refresh" onclick="refreshData()" id="btn-refresh">Refresh Data</button>
+{% if auth_user %}
+<form method="post" action="/auth/logout" class="signout-form" style="display:inline;margin:0">
+<button type="submit" class="btn-signout" title="Signed in as {{ auth_user.email }}" style="background:transparent;color:var(--accent-blue);border:1px solid var(--accent-blue);padding:7px 12px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600">Sign out ({{ auth_user.email }})</button>
+</form>
+{% endif %}
+</div>
+</div>
+
+<div class="tabs">
+<a href="/?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'overview' }}">Cost Overview</a>
+<a href="/anomalies?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'anomalies' }}">Anomalies</a>
+<a href="/governance?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'governance' }}">Governance</a>
+<a href="/tagging?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'tagging' }}">Tagging</a>
+<a href="/finopsforai?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'finopsforai' }}">FinOpsForAI</a>
+<a href="/container-cost-optimization?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'container-cost-optimization' }}">Container Cost Optimization</a>
+<a href="/tech-debt-licensing?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'tech-debt-licensing' }}">Tech Debt and Licensing</a>
+<a href="/carbon-energy-optimization?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'carbon-energy-optimization' }}">Carbon and energy optimization</a>
+<a href="/optimization?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'optimization' }}">Resource Optimization</a>
+<a href="/recommendations?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'recommendations' }}">Recommendations</a>
+<a href="/remediation?region={{ current_region }}&provider={{ current_provider }}" class="tab {{ 'active' if tab == 'remediation' }}">Remediation</a>
+{% set na_tabs = ['container-cost-optimization','recommendations','remediation','carbon-energy-optimization'] %}
+{% if tab not in ['container-cost-optimization']
+      and not (current_provider == 'azure' and tab in na_tabs)
+      and not (current_provider == 'azure' and tab == 'finopsforai' and subtab in ['llm-analyzer', 'guardrails', 'token-optimization']) %}
+<div class="severity-legend" title="Severity color coding used across the dashboard">
+<span class="legend-title">Severity:</span>
+<span class="legend-item"><span class="legend-dot" style="background:var(--critical)"></span>Critical</span>
+<span class="legend-item"><span class="legend-dot" style="background:var(--high)"></span>High</span>
+<span class="legend-item"><span class="legend-dot" style="background:var(--medium)"></span>Medium</span>
+<span class="legend-item"><span class="legend-dot" style="background:var(--low)"></span>Low</span>
+</div>
+{% endif %}
+</div>
+
+<div class="main">
+{% if tab == 'overview' %}
+{% include 'overview_tab.html' %}
+{% elif tab == 'optimization' %}
+{% include 'resource_optimization_tab.html' %}
+{% elif tab == 'anomalies' %}
+{% include 'anomalies_tab.html' %}
+{% elif tab == 'governance' %}
+{% include 'governance_tab.html' %}
+{% elif tab == 'tagging' %}
+{% include 'tagging_tab.html' %}
+{% elif tab == 'finopsforai' %}
+{% include 'finopsforai_tab.html' %}
+{% elif tab == 'container-cost-optimization' %}
+{% if current_provider == 'azure' %}{% include '_azure_container_cost.html' %}{% else %}{% include 'container_cost_optimization_tab.html' %}{% endif %}
+{% elif tab == 'recommendations' %}
+{% if current_provider == 'azure' %}{% include '_azure_recommendations.html' %}{% else %}{% include 'recommendations_tab.html' %}{% endif %}
+{% elif tab == 'remediation' %}
+{% if current_provider == 'azure' %}{% include '_azure_remediation.html' %}{% else %}{% include 'remediation_tab.html' %}{% endif %}
+{% elif tab == 'tech-debt-licensing' %}
+{% include 'tech_debt_licensing_tab.html' %}
+{% elif tab == 'carbon-energy-optimization' %}
+{% if current_provider == 'azure' %}{% include '_not_applicable_azure.html' %}{% else %}{% include 'carbon_energy_tab.html' %}{% endif %}
+{% endif %}
+{% if current_provider == 'aws' %}{% include '_aws_portal_guides.html' %}{% endif %}
+</div>
+
+<div id="wip-modal" class="wip-modal-overlay" style="display:none">
+<div class="wip-modal-box">
+<p id="wip-modal-msg">Support is a work in progress.</p>
+<button onclick="closeWipModal()">Close</button>
+</div>
+</div>
+
+<script>
+var prevProvider = '{{ current_provider }}';   // server-seeded each load
+
+function currentProvider(){ return document.getElementById('provider-select').value; }
+
+function navTo(provider, region){
+  var u = new URL(window.location.href);
+  u.searchParams.set('provider', provider);
+  u.searchParams.set('region', region);
+  window.location.href = u.pathname + u.search;
+}
+
+async function refreshData(){
+  var btn=document.getElementById('btn-refresh');
+  var provider=currentProvider();
+  var region=document.getElementById('region-select').value;
+  btn.disabled=true; btn.textContent='Scanning '+region+'...';
+  try {
+    var r=await fetch('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:provider, region:region})});
+    if(r.status===401){ window.location.href='/login?next='+encodeURIComponent(location.pathname+location.search); return; }
+    var d=await r.json();
+    if(d.status==='success'){
+      navTo(provider, region);
+    } else {alert('Error: '+d.message);}
+  } catch(e){alert('Error: '+e.message);}
+  finally{btn.disabled=false; btn.textContent='Refresh Data';}
+}
+
+function refreshAndGo(provider, region){
+  var btn=document.getElementById('btn-refresh');
+  btn.disabled=true; btn.textContent='Loading '+region+'...';
+  fetch('/api/refresh',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({provider:provider, region:region})})
+    .then(r=>r.json()).then(()=>navTo(provider,region))
+    .catch(()=>navTo(provider,region));   // show empty state even on failure
+}
+
+function switchRegion(region){ refreshAndGo(currentProvider(), region); }
+
+function switchProvider(provider){
+  if(provider==='gcp'||provider==='oci'){ showWipModal(provider); return; }
+  var map = JSON.parse(document.getElementById('provider-regions').textContent);
+  var regions = map[provider] || [];
+  var sel = document.getElementById('region-select');
+  sel.innerHTML = regions.map(function(r){return '<option value="'+r.code+'">'+r.name+'</option>';}).join('');
+  var region = regions.length ? regions[0].code : '';
+  refreshAndGo(provider, region);   // aws/azure navigate away
+}
+
+function showWipModal(provider){
+  document.getElementById('wip-modal-msg').textContent =
+    provider.toUpperCase() + ' support is a work in progress.';
+  document.getElementById('wip-modal').style.display='flex';
+  document.getElementById('provider-select').value = prevProvider;  // revert, no navigation
+}
+function closeWipModal(){ document.getElementById('wip-modal').style.display='none'; }
+
+// Keep the frozen tab bar positioned directly below the frozen header at any screen size.
+(function(){
+  function syncSticky(){
+    var header=document.querySelector('.header');
+    var tabs=document.querySelector('.tabs');
+    if(!header||!tabs) return;
+    tabs.style.top=header.getBoundingClientRect().height+'px';
+  }
+  window.addEventListener('load', syncSticky);
+  window.addEventListener('resize', syncSticky);
+  syncSticky();
+})();
+</script>
+</body>
+</html>

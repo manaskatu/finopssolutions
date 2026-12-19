@@ -1,0 +1,120 @@
+<!-- AI Anomalies Detection sub-tab (AWS) - live data only -->
+{% set nd = 'Currently there is no data available' %}
+{% set an = data.ai_anomalies if data and data.ai_anomalies is defined else None %}
+{% if an and an.has_data %}
+<p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:16px">
+Anomalies detected in live Amazon Bedrock usage (CloudWatch AWS/Bedrock), Bedrock cost (Cost Explorer) and AWS Cost Anomaly Detection for
+{{ an.region }}, {{ an.window.start }} to {{ an.window.end }} ({{ an.window.days }} days).
+Scanned {{ an.summary.active_days }} active day{{ '' if an.summary.active_days == 1 else 's' }} across {{ an.summary.models_observed }} model{{ '' if an.summary.models_observed == 1 else 's' }}.
+</p>
+
+<div class="kpi-grid">
+<div class="kpi-card"><div class="kpi-label">Token Consumption Spikes</div><div class="kpi-value" style="color:{{ 'var(--critical)' if an.summary.token_spikes else 'var(--accent-green)' }}">{{ an.summary.token_spikes }}</div><div class="kpi-sub">Days &ge; {{ '%.0f'|format(an.rules.spike_ratio) }}x the median</div></div>
+<div class="kpi-card"><div class="kpi-label">New Models Detected</div><div class="kpi-value" style="color:{{ 'var(--high)' if an.summary.model_changes else 'var(--accent-green)' }}">{{ an.summary.model_changes }}</div><div class="kpi-sub">{{ an.summary.higher_cost_changes }} higher-cost</div></div>
+<div class="kpi-card"><div class="kpi-label">Other Anomalies</div><div class="kpi-value" style="color:{{ 'var(--high)' if an.summary.other else 'var(--accent-green)' }}">{{ an.summary.other }}</div><div class="kpi-sub">Errors, cost spikes, Cost Anomaly Detection</div></div>
+<div class="kpi-card"><div class="kpi-label">Median Daily Tokens</div><div class="kpi-value">{% if an.baseline_daily_tokens is not none %}{{ '{:,.0f}'.format(an.baseline_daily_tokens) }}{% else %}n/a{% endif %}</div><div class="kpi-sub">Baseline on active days</div></div>
+</div>
+
+<div class="findings-section">
+<div class="findings-header"><h3>Token Consumption Spikes</h3></div>
+{% if an.token_spikes %}
+<table class="findings-table">
+<thead><tr><th>Date</th><th>Scope</th><th>Tokens</th><th>Baseline (median)</th><th>Multiple</th><th>Severity</th></tr></thead>
+<tbody>
+{% for s in an.token_spikes %}
+<tr><td>{{ s.date }}</td><td><strong>{{ s.scope }}</strong></td><td>{{ '{:,.0f}'.format(s.tokens) }}</td><td>{{ '{:,.0f}'.format(s.baseline) }}</td><td>{{ '%.1f'|format(s.ratio) }}x</td>
+<td><span class="severity-badge {{ 'critical' if s.ratio >= 10 else 'high' if s.ratio >= 5 else 'medium' }}">{{ 'CRITICAL' if s.ratio >= 10 else 'HIGH' if s.ratio >= 5 else 'MEDIUM' }}</span></td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">A day is flagged when its input + output tokens are at least {{ '%.0f'|format(an.rules.spike_ratio) }}x the median of the other active days (minimum {{ an.rules.min_active_days }} active days).</p>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<div class="findings-section">
+<div class="findings-header"><h3>Unexpected Model Upgrade</h3></div>
+{% if an.model_changes %}
+<table class="findings-table">
+<thead><tr><th>New model</th><th>First seen</th><th>Tokens</th><th>Previously used</th><th>Cost / 1K tokens</th><th>Previous cost / 1K</th><th>Change</th><th>Assessment</th></tr></thead>
+<tbody>
+{% for m in an.model_changes %}
+<tr>
+<td><strong>{{ m.model_id }}</strong></td><td>{{ m.first_seen }}</td><td>{{ '{:,.0f}'.format(m.tokens) }}</td>
+<td>{{ m.replaces or nd }}</td>
+<td>{% if m.cost_per_1k is not none %}${{ '%.5f'|format(m.cost_per_1k) }}{% else %}{{ nd }}{% endif %}</td>
+<td>{% if m.prior_cost_per_1k is not none %}${{ '%.5f'|format(m.prior_cost_per_1k) }}{% else %}{{ nd }}{% endif %}</td>
+<td>{% if m.cost_change_pct is not none %}{{ '%+.1f'|format(m.cost_change_pct) }}%{% else %}{{ nd }}{% endif %}</td>
+<td>{% if m.verdict %}<span class="severity-badge {{ 'high' if m.verdict == 'Higher-cost model' else 'low' }}">{{ m.verdict }}</span>{% else %}{{ nd }}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">Text-generation models (embedding models excluded) whose first traffic in this account appeared within the last {{ an.rules.new_model_days }} days, after other models were already in use.</p>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+{% if an.model_shift %}
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">Traffic shift between models (last 7 days vs earlier)</h4>
+<table class="findings-table">
+<thead><tr><th>Model</th><th>Share of tokens (last 7 days)</th><th>Share (earlier)</th><th>Shift</th><th>Cost / 1K tokens</th><th>Flag</th></tr></thead>
+<tbody>
+{% for s in an.model_shift %}
+<tr><td><strong>{{ s.model_id }}</strong></td><td>{{ '%.1f'|format(s.recent_share) }}%</td><td>{{ '%.1f'|format(s.prior_share) }}%</td><td>{{ '%+.1f'|format(s.delta_pts) }} pts</td>
+<td>{% if s.cost_per_1k is not none %}${{ '%.5f'|format(s.cost_per_1k) }}{% else %}{{ nd }}{% endif %}</td>
+<td>{% if s.flag %}<span class="severity-badge high">SHIFT &ge; {{ '%.0f'|format(an.rules.shift_pts) }} pts</span>{% else %}&mdash;{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+</div>
+
+<div class="findings-section">
+<div class="findings-header"><h3>Other Anomalies</h3></div>
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:6px 0 10px">Daily Bedrock cost spikes</h4>
+{% if an.cost_spikes %}
+<table class="findings-table">
+<thead><tr><th>Date</th><th>Cost</th><th>Baseline (median)</th><th>Multiple</th></tr></thead>
+<tbody>
+{% for c in an.cost_spikes %}
+<tr><td>{{ c.date }}</td><td>${{ '%.4f'|format(c.cost) }}</td><td>${{ '%.4f'|format(c.baseline) }}</td><td>{{ '%.1f'|format(c.ratio) }}x</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">Invocation errors and throttling</h4>
+{% if an.reliability %}
+<table class="findings-table">
+<thead><tr><th>Model</th><th>Invocations</th><th>Throttles</th><th>Client errors</th><th>Server errors</th><th>Error rate</th></tr></thead>
+<tbody>
+{% for r in an.reliability %}
+<tr><td><strong>{{ r.model_id }}</strong></td><td>{{ '{:,.0f}'.format(r.invocations) }}</td><td>{{ '{:,.0f}'.format(r.throttles) }}</td><td>{{ '{:,.0f}'.format(r.client_errors) }}</td><td>{{ '{:,.0f}'.format(r.server_errors) }}</td>
+<td>{% if r.error_rate is not none %}{{ '%.1f'|format(r.error_rate) }}%{% else %}{{ nd }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+
+<h4 style="color:var(--text-primary);font-size:0.95rem;margin:20px 0 10px">AWS Cost Anomaly Detection (AI services)</h4>
+{% if an.ce_anomalies %}
+<table class="findings-table">
+<thead><tr><th>Start</th><th>End</th><th>Services</th><th>Total impact</th><th>Max impact</th><th>Score</th></tr></thead>
+<tbody>
+{% for a in an.ce_anomalies %}
+<tr><td>{{ a.start }}</td><td>{{ a.end or nd }}</td><td>{{ a.services|join(', ') }}</td><td>${{ '%.2f'|format(a.total_impact) }}</td><td>${{ '%.2f'|format(a.max_impact) }}</td><td>{% if a.score is not none %}{{ '%.2f'|format(a.score) }}{% else %}{{ nd }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}

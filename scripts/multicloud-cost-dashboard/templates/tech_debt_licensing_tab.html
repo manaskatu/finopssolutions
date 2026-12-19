@@ -1,0 +1,298 @@
+<!-- Tech Debt & Licensing Tab (provider-aware: AWS inventory signals / Azure cost signals) -->
+{% set td = data.tech_debt if data and data.tech_debt else None %}
+{% if td %}
+{% set is_azure = (td.provider == 'azure') or (current_provider == 'azure') %}
+{% set cats = td.categories %}
+{% set cat_order = ['compute','storage','database','containers','network','security','identity','compliance'] %}
+{% set cat_labels = {'compute':'Compute','storage':'Storage','database':'Database','containers':'Containers','network':'Network','security':'Security','identity':'Identity','compliance':'Compliance'} %}
+
+<!-- KPI summary row: one card per category + a Licensing card -->
+<div class="kpi-grid">
+{% for key in cat_order %}
+{% set c = cats[key] %}
+<div class="kpi-card">
+<div class="kpi-label">{{ cat_labels[key] }}</div>
+{% if c and c.has_data %}
+  {% if is_azure %}
+    {# Azure categories are cost signals: summary[0] = Total spend, summary[1] = Services #}
+    <div class="kpi-value">${{ "%.2f"|format((c.summary[0].value if c.summary else 0)|float) }}</div>
+    <div class="kpi-sub">{{ (c.summary[1].value if c.summary|length > 1 else (c['items']|length)) }} service(s)</div>
+  {% else %}
+    {# AWS categories are inventory signals: first summary row is the headline count #}
+    <div class="kpi-value">{{ c.summary[0].value if c.summary else (c['items']|length) }}</div>
+    <div class="kpi-sub">{{ c.summary[0].label if c.summary else 'Resources' }}</div>
+  {% endif %}
+{% else %}
+    <div class="kpi-value" style="color:var(--text-secondary)">&mdash;</div>
+    <div class="kpi-sub">No data</div>
+{% endif %}
+</div>
+{% endfor %}
+<div class="kpi-card">
+<div class="kpi-label">Licensing</div>
+{% if td.licensing and td.licensing.has_data %}
+  {% if is_azure %}
+    <div class="kpi-value">${{ "%.2f"|format(td.licensing.purchase_mix|map(attribute='cost')|list|sum) }}</div>
+    <div class="kpi-sub">License / Hybrid-Benefit spend</div>
+  {% else %}
+    <div class="kpi-value">{{ td.licensing.purchase_mix|length }}</div>
+    <div class="kpi-sub">Purchase types</div>
+  {% endif %}
+{% else %}
+    <div class="kpi-value" style="color:var(--text-secondary)">&mdash;</div>
+    <div class="kpi-sub">No data</div>
+{% endif %}
+</div>
+</div>
+
+<!-- Overview charts: debt signal by category (bar + doughnut) -->
+{% set ns = namespace(labels=[], values=[]) %}
+{% for key in cat_order %}
+  {% set c = cats[key] %}
+  {% if c and c.has_data %}
+    {% if is_azure %}
+      {% set ns.labels = ns.labels + [cat_labels[key]] %}
+      {% set ns.values = ns.values + [(c.summary[0].value if c.summary else 0)|float] %}
+    {% else %}
+      {% set ns.labels = ns.labels + [cat_labels[key]] %}
+      {% set ns.values = ns.values + [(c.chart['values']|sum) if c.chart and c.chart['values'] else 0] %}
+    {% endif %}
+  {% endif %}
+{% endfor %}
+
+{% if ns.labels %}
+<div class="charts-grid">
+<div class="chart-card">
+<h3>{{ 'Spend by Category' if is_azure else 'Debt Signals by Category' }}</h3>
+<div class="chart-container"><canvas id="tdCategoryBar"></canvas></div>
+</div>
+<div class="chart-card">
+<h3>{{ 'Spend Distribution' if is_azure else 'Signal Distribution' }}</h3>
+<div class="chart-container"><canvas id="tdCategoryDoughnut"></canvas></div>
+</div>
+</div>
+{% endif %}
+
+<!-- Per-category detail sections -->
+<div class="categories-grid">
+{% for key in cat_order %}
+{% set c = cats[key] %}
+<div class="category-card">
+<div class="card-header"><span class="card-title">{{ cat_labels[key] }}</span>
+<span class="card-score" style="color:{{ 'var(--accent-green)' if c and c.has_data else 'var(--text-secondary)' }}">{{ 'OK' if c and c.has_data else 'N/A' }}</span></div>
+{% if c and c.summary %}
+<div style="margin-top:8px">
+{% for s in c.summary %}
+<div style="display:flex;justify-content:space-between;font-size:0.82rem;color:#9aa0a6;padding:2px 0">
+<span>{{ s.label }}</span><span><strong>{{ s.value }}</strong></span>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+</div>
+{% endfor %}
+</div>
+
+{% for key in cat_order %}
+{% set c = cats[key] %}
+<div class="findings-section">
+<div class="findings-header"><h3>{{ cat_labels[key] }}</h3></div>
+{% if c and c.has_data and c['items'] %}
+<table class="findings-table">
+{% if is_azure %}
+<thead><tr><th>Service</th><th>Cost (MTD)</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td>{{ it.service }}</td><td><strong>${{ "%.2f"|format(it.cost) }}</strong></td></tr>
+{% endfor %}{# end-service-items #}
+</tbody>
+{% elif key == 'compute' %}
+<thead><tr><th>Resource</th><th>Type</th><th>Detail</th><th>Status</th><th>Issue</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.type }}</td><td>{{ it.detail }}</td><td>{{ it.state }}</td><td>{{ it.issue }}</td></tr>
+{% endfor %}
+</tbody>
+{% elif key == 'containers' %}
+<thead><tr><th>Resource</th><th>Type</th><th>Detail</th><th>Issue</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.type }}</td><td>{{ it.detail }}</td><td>{{ it.issue }}</td></tr>
+{% endfor %}
+</tbody>
+{% elif key == 'storage' %}
+<thead><tr><th>Volume</th><th>Type</th><th>Size</th><th>Encrypted</th><th>Attachment</th><th>Issue</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.volume_type }}</td><td>{{ it.size }}</td><td>{{ it.encrypted }}</td><td>{{ it.attachment }}</td><td>{{ it.issue }}</td></tr>
+{% endfor %}
+</tbody>
+{% elif key == 'network' %}
+<thead><tr><th>Resource</th><th>Type</th><th>Detail</th><th>Issue</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.type }}</td><td>{{ it.detail }}</td><td>{{ it.issue }}</td></tr>
+{% endfor %}
+</tbody>
+{% elif key == 'database' %}
+<thead><tr><th>Resource</th><th>Engine</th><th>Version</th><th>Issue</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.engine }}</td><td>{{ it.version }}</td><td>{{ it.issue }}</td></tr>
+{% endfor %}
+</tbody>
+{% elif key == 'security' %}
+<thead><tr><th>Resource</th><th>Type</th><th>Issue</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.type }}</td><td>{{ it.issue }}</td></tr>
+{% endfor %}
+</tbody>
+{% elif key == 'identity' %}
+<thead><tr><th>User</th><th>MFA</th><th>Stale keys</th><th>Attached policies</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.mfa }}</td><td>{{ it.stale_keys }}</td><td>{{ it.attached_policies }}</td></tr>
+{% endfor %}
+</tbody>
+{% elif key == 'compliance' %}
+<thead><tr><th>Rule</th><th>Issue</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td><span class="resource-tag">{{ it.resource_id }}</span></td><td>{{ it.issue }}</td></tr>
+{% endfor %}
+</tbody>
+{% else %}
+{# storage / network: aggregate issue/detail rows #}
+<thead><tr><th>Issue</th><th>Detail</th></tr></thead>
+<tbody>
+{% for it in c['items'] %}
+<tr><td>{{ it.issue }}</td><td>{{ it.detail }}</td></tr>
+{% endfor %}
+</tbody>
+{% endif %}
+</table>
+{% if c.chart and c.chart.labels %}
+<div class="chart-container" style="margin-top:16px"><canvas id="tdCat_{{ key }}"></canvas></div>
+{% endif %}
+{% elif c and c.has_data %}
+{# has_data but no line items (e.g. clean inventory): show the chart if present #}
+{% if c.chart and c.chart.labels %}
+<div class="chart-container"><canvas id="tdCat_{{ key }}"></canvas></div>
+{% else %}
+<div class="empty-state"><p>There are not enough data to report</p></div>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>There are not enough data to report</p></div>
+{% if c and c.note %}<p style="text-align:center;color:#9aa0a6;font-size:0.8rem">{{ c.note }}</p>{% endif %}
+{% endif %}
+</div>
+{% endfor %}
+
+<!-- Licensing section -->
+<div class="findings-section">
+<div class="findings-header"><h3>Licensing</h3></div>
+{% if td.licensing and td.licensing.has_data %}
+{% if td.licensing.purchase_mix %}
+<table class="findings-table">
+<thead><tr><th>{{ 'Meter / License Category' if is_azure else 'Purchase Type' }}</th><th>Cost (MTD)</th></tr></thead>
+<tbody>
+{% for p in td.licensing.purchase_mix %}
+<tr><td>{{ p.type }}</td><td><strong>${{ "%.2f"|format(p.cost) }}</strong></td></tr>
+{% endfor %}
+</tbody>
+</table>
+<div class="chart-container" style="margin-top:16px"><canvas id="tdLicensing"></canvas></div>
+{% endif %}
+{% if td.licensing.license_configs %}
+<table class="findings-table" style="margin-top:16px">
+<thead><tr><th>License Configuration</th><th>Type</th><th>Count</th></tr></thead>
+<tbody>
+{% for lc in td.licensing.license_configs %}
+<tr><td><span class="resource-tag">{{ lc.name }}</span></td><td>{{ lc.type }}</td><td>{{ lc.count }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% if td.licensing.note %}<p style="color:#9aa0a6;font-size:0.8rem;margin-top:12px">{{ td.licensing.note }}</p>{% endif %}
+{% else %}
+<div class="empty-state"><p>There are not enough data to report</p></div>
+{% if td.licensing and td.licensing.note %}<p style="text-align:center;color:#9aa0a6;font-size:0.8rem">{{ td.licensing.note }}</p>{% endif %}
+{% endif %}
+</div>
+
+<script>
+(function () {
+  var palette = ['#4fc3f7','#ab47bc','#ff8a65','#ffd54f','#66bb6a','#ef5350','#78909c','#26c6da'];
+  var tick = {color: '#9aa0a6'};
+  var grid = {color: '#2d3a4a'};
+
+  {% if ns.labels %}
+  var catLabels = {{ ns.labels | tojson }};
+  var catValues = {{ ns.values | tojson }};
+  var barEl = document.getElementById('tdCategoryBar');
+  if (barEl) {
+    new Chart(barEl, {
+      type: 'bar',
+      data: {labels: catLabels, datasets: [{
+        label: '{{ "Spend ($)" if is_azure else "Signals" }}',
+        data: catValues,
+        backgroundColor: '#4fc3f7', borderRadius: 4
+      }]},
+      options: {responsive: true, maintainAspectRatio: false,
+        plugins: {legend: {display: false}},
+        scales: {x: {grid: {display: false}, ticks: tick}, y: {grid: grid, ticks: tick}}}
+    });
+  }
+  var dEl = document.getElementById('tdCategoryDoughnut');
+  if (dEl) {
+    new Chart(dEl, {
+      type: 'doughnut',
+      data: {labels: catLabels, datasets: [{
+        data: catValues, backgroundColor: palette, borderWidth: 2, borderColor: '#1e2a3a'
+      }]},
+      options: {responsive: true, maintainAspectRatio: false,
+        plugins: {legend: {position: 'right', labels: {color: '#9aa0a6', padding: 8, font: {size: 11}}}}}
+    });
+  }
+  {% endif %}
+
+  {% for key in cat_order %}
+  {% set c = cats[key] %}
+  {% if c and c.has_data and c.chart and c.chart.labels %}
+  (function () {
+    var el = document.getElementById('tdCat_{{ key }}');
+    if (!el) return;
+    new Chart(el, {
+      type: 'doughnut',
+      data: {
+        labels: {{ c.chart.labels | tojson }},
+        datasets: [{data: {{ c.chart['values'] | tojson }}, backgroundColor: palette, borderWidth: 2, borderColor: '#1e2a3a'}]
+      },
+      options: {responsive: true, maintainAspectRatio: false,
+        plugins: {legend: {position: 'right', labels: {color: '#9aa0a6', padding: 8, font: {size: 11}}}}}
+    });
+  })();
+  {% endif %}
+  {% endfor %}
+
+  {% if td.licensing and td.licensing.has_data and td.licensing.purchase_mix %}
+  (function () {
+    var el = document.getElementById('tdLicensing');
+    if (!el) return;
+    var mix = {{ td.licensing.purchase_mix | tojson }};
+    new Chart(el, {
+      type: 'doughnut',
+      data: {labels: mix.map(function (m) { return m.type; }),
+             datasets: [{data: mix.map(function (m) { return m.cost; }),
+                         backgroundColor: palette, borderWidth: 2, borderColor: '#1e2a3a'}]},
+      options: {responsive: true, maintainAspectRatio: false,
+        plugins: {legend: {position: 'right', labels: {color: '#9aa0a6', padding: 8, font: {size: 11}}}}}
+    });
+  })();
+  {% endif %}
+})();
+</script>
+{% else %}
+<div class="empty-state"><p>There are not enough data to report</p></div>
+{% endif %}

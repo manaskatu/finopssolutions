@@ -1,0 +1,123 @@
+<!-- Resource Optimization Tab
+     Live data per service, AWS or Azure (data.resource_optimization, collected on
+     "Refresh Data" by resource_optimization.py). Statuses are real API outcomes:
+       ok = data returned, empty = API reachable but no findings,
+       unavailable = API refused (message shows the real reason), error = call failed.
+     The pre-existing Optimization content is kept unchanged below the live sections. -->
+{% macro cell(val, kind, currency) -%}
+{%- if val is not defined or val is none or val == '' -%}<span style="color:var(--text-secondary)">&mdash;</span>
+{%- elif kind == 'money' -%}{% if currency == 'USD' %}${{ "%.2f"|format(val) }}{% elif currency %}{{ "%.2f"|format(val) }} {{ currency }}{% else %}{{ "%.2f"|format(val) }}{% endif %}
+{%- elif kind == 'pct' -%}{{ "%.1f"|format(val) }}%
+{%- elif kind == 'num' -%}{% if val is number %}{% if val == val|int %}{{ val|int }}{% else %}{{ "%.2f"|format(val) }}{% endif %}{% else %}{{ val }}{% endif %}
+{%- else -%}{{ val }}{%- endif -%}
+{%- endmacro %}
+{% macro status_badge(status) -%}
+{%- if status == 'ok' -%}<span class="severity-badge low">Live data</span>
+{%- elif status == 'empty' -%}<span class="severity-badge medium">No findings</span>
+{%- elif status == 'unavailable' -%}<span class="severity-badge high">Unavailable</span>
+{%- else -%}<span class="severity-badge critical">Error</span>{%- endif -%}
+{%- endmacro %}
+<style>
+.ro-intro { color:var(--text-secondary); font-size:0.85rem; margin:0 0 16px; line-height:1.5; }
+.ro-section-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.ro-section-head h3 { margin:0; }
+.ro-meta { color:var(--text-secondary); font-size:0.78rem; margin:6px 0 10px; line-height:1.6; }
+.ro-meta code { background:var(--bg-secondary); padding:1px 6px; border-radius:4px; font-size:0.76rem; }
+.ro-note { font-size:0.84rem; padding:10px 12px; border-radius:8px; margin:8px 0 12px; background:rgba(255,213,79,0.08); border:1px solid rgba(255,213,79,0.25); color:var(--text-primary); line-height:1.5; }
+.ro-note.bad { background:rgba(239,83,80,0.08); border-color:rgba(239,83,80,0.3); }
+.ro-metrics { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 12px; }
+.ro-chip { background:var(--bg-secondary); border-radius:6px; padding:4px 10px; font-size:0.78rem; color:var(--text-secondary); }
+.ro-chip strong { color:var(--text-primary); }
+.ro-more { color:var(--text-secondary); font-size:0.78rem; margin-top:8px; }
+.ro-glance a { color:var(--accent-blue); text-decoration:none; }
+.ro-divider { margin:32px 0 16px; padding-top:16px; border-top:1px solid var(--border); color:var(--text-secondary); font-size:0.85rem; }
+</style>
+
+{% set ro = data.resource_optimization if data else None %}
+{% if ro and ro.sections %}
+{% set n_ok = ro.sections|selectattr('status','equalto','ok')|list|length %}
+{% set n_empty = ro.sections|selectattr('status','equalto','empty')|list|length %}
+{% set n_bad = ro.sections|length - n_ok - n_empty %}
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Services returning data</div>
+<div class="kpi-value">{{ n_ok }} / {{ ro.sections|length }}</div>
+<div class="kpi-sub">Live findings from the {{ 'AWS' if ro.provider == 'aws' else 'Azure' }} APIs</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Reachable, no findings</div>
+<div class="kpi-value">{{ n_empty }}</div>
+<div class="kpi-sub">API responded with an empty result</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Unavailable or errored</div>
+<div class="kpi-value">{{ n_bad }}</div>
+<div class="kpi-sub">See the reason shown in each section</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Last collected</div>
+<div class="kpi-value" style="font-size:1.1rem">{{ ro.collected_at[:19] }}Z</div>
+<div class="kpi-sub">Updated by Refresh Data ({{ ro.duration_s }}s)</div>
+</div>
+</div>
+
+<p class="ro-intro">Every row below is read live from the {{ 'AWS' if ro.provider == 'aws' else 'Azure' }} service named in it, when you press
+<strong>Refresh Data</strong>. Nothing is estimated or filled in: a section with no data says so, and a service the account
+cannot use shows the real error it returned.</p>
+
+<div class="findings-section ro-glance">
+<div class="findings-header"><h3>Services at a glance</h3></div>
+<table class="findings-table">
+<thead><tr><th>Need</th><th>{{ 'AWS' if ro.provider == 'aws' else 'Azure' }} service</th><th>Scope</th><th>Status</th><th>Findings</th><th>Est. savings/mo</th></tr></thead>
+<tbody>
+{% for s in ro.sections %}
+<tr>
+<td><a href="#ro-{{ s.id }}">{{ s.need }}</a></td>
+<td>{{ s.service }}</td>
+<td>{{ s.scope }}</td>
+<td>{{ status_badge(s.status) }}</td>
+<td>{{ s.total_items }}</td>
+<td>{% if s.status == 'ok' and s.monthly_savings %}<strong>{{ cell(s.monthly_savings, 'money', s.currency) }}</strong>{% else %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="ro-more">Savings are per service and are not added together, because services such as Cost Optimization Hub and Compute Optimizer can report the same resource.</p>
+</div>
+
+{% for s in ro.sections %}
+<div class="findings-section" id="ro-{{ s.id }}" style="margin-top:20px">
+<div class="findings-header">
+<div class="ro-section-head"><h3>{{ s.need }}</h3>{{ status_badge(s.status) }}</div>
+</div>
+<div class="ro-meta"><strong>{{ s.service }}</strong> &middot; Scope: {{ s.scope }} &middot; API: <code>{{ s.api }}</code></div>
+{% if s.message %}<div class="ro-note{{ ' bad' if s.status in ['error','unavailable'] }}">{{ s.message }}</div>{% endif %}
+{% if s.metrics %}<div class="ro-metrics">{% for m in s.metrics %}<span class="ro-chip">{{ m.label }}: <strong>{{ m.value }}</strong></span>{% endfor %}
+{% if s.status == 'ok' and s.monthly_savings %}<span class="ro-chip">Est. savings/mo: <strong>{{ cell(s.monthly_savings, 'money', s.currency) }}</strong></span>{% endif %}</div>
+{% elif s.status == 'ok' and s.monthly_savings %}<div class="ro-metrics"><span class="ro-chip">Est. savings/mo: <strong>{{ cell(s.monthly_savings, 'money', s.currency) }}</strong></span></div>{% endif %}
+{% if s['items'] %}
+<table class="findings-table">
+<thead><tr>{% for c in s.columns %}<th>{{ c.label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for it in s['items'] %}
+<tr>{% for c in s.columns %}<td>{{ cell(it[c.key], c.kind, s.currency) }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{% if s.total_items > s['items']|length %}<div class="ro-more">Showing {{ s['items']|length }} of {{ s.total_items }}.</div>{% endif %}
+{% endif %}
+</div>
+{% endfor %}
+
+{% elif data and ro and ro.error %}
+<div class="empty-state"><h2>Live collection failed</h2><p>{{ ro.error }}</p></div>
+{% elif data %}
+<div class="empty-state"><h2>No live data collected yet</h2><p>Click <strong>Refresh Data</strong> to pull live data from the {{ 'Azure' if current_provider == 'azure' else 'AWS' }} services for this tab.</p></div>
+{% endif %}
+
+{% if data %}
+<div class="ro-divider">Rightsizing &amp; optimization summary</div>
+{% include 'optimization_tab.html' %}
+{% else %}
+<div class="empty-state"><h2>No Data Available</h2><p>Click "Refresh Data" to collect resource optimization data.</p></div>
+{% endif %}

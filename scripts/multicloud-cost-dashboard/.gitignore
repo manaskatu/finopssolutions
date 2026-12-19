@@ -1,0 +1,45 @@
+# Secrets and credentials - never commit
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+.env
+.env.*
+credentials
+config.local
+*secret*.json
+azure-sp*.json
+params.local.json
+.secrets/
+
+# AWS / tooling output
+.aws/
+.aws-sam/
+.agents/
+serverless/outputs.json
+serverless/_build/
+**/_build/
+**/.venv/
+.venv/
+venv/
+
+# Runtime data and caches
+data/
+*.log
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Packaging output
+*.zip
+dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local deployment parameter files (may hold account ids / domains)
+*.local.json

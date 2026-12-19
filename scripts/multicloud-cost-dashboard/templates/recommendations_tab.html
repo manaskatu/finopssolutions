@@ -1,0 +1,313 @@
+<!-- Recommendations Tab -->
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Total Recommendations</div>
+<div class="kpi-value">12</div>
+<div class="kpi-sub">Across all optimization categories</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Estimated Monthly Savings</div>
+<div class="kpi-value">$45+</div>
+<div class="kpi-sub">If all recommendations applied</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Quick Wins</div>
+<div class="kpi-value">5</div>
+<div class="kpi-sub">Low effort, immediate impact</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Sources</div>
+<div class="kpi-value">4</div>
+<div class="kpi-sub">Cost Optimization Hub, Compute Optimizer, Trusted Advisor, FinOps Agent</div>
+</div>
+</div>
+
+<!-- Recommendation Cards -->
+<div class="findings-section">
+<div class="findings-header"><h3>Cost Optimization Recommendations (Prioritized by Savings)</h3></div>
+<table class="findings-table">
+<thead><tr><th>Priority</th><th>Category</th><th>Recommendation</th><th>Resource</th><th>Est. Savings</th><th>Effort</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Commitment</td>
+<td>Purchase Savings Plan for EC2 usage (3-year No Upfront covers $7.59/mo EC2 at ~40% discount)</td>
+<td><span class="resource-tag">Account-wide</span></td>
+<td><strong>$3.00/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Idle Resources</td>
+<td>Terminate unused Elastic IPs not attached to running instances</td>
+<td><span class="resource-tag">EIP</span></td>
+<td><strong>$3.65/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Rightsizing</td>
+<td>Downsize t2.xlarge non-production instances to t3.medium when not in active use (4 vCPU not needed 24/7)</td>
+<td><span class="resource-tag">Non-Prod EC2</span></td>
+<td><strong>$9.50/mo</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Scheduling</td>
+<td>Stop non-production EC2 instances during nights/weekends (save 65% of runtime)</td>
+<td><span class="resource-tag">Dev/Test instances</span></td>
+<td><strong>$5.00/mo</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Storage</td>
+<td>Delete unattached EBS volumes and old snapshots (check for orphaned storage)</td>
+<td><span class="resource-tag">EBS Volumes</span></td>
+<td><strong>$2.00/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>S3 Lifecycle</td>
+<td>Add S3 Lifecycle policies to transition infrequently accessed data to S3 Glacier</td>
+<td><span class="resource-tag">S3 Buckets</span></td>
+<td><strong>$1.50/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Logging</td>
+<td>Set CloudWatch Log retention policies (1-30 days for non-critical logs)</td>
+<td><span class="resource-tag">17 Log Groups</span></td>
+<td><strong>$3.00/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Networking</td>
+<td>Use VPC Endpoints for S3/DynamoDB to avoid data transfer charges</td>
+<td><span class="resource-tag">VPC</span></td>
+<td><strong>$0.50/mo</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Instance Type</td>
+<td>Migrate t3.micro dashboards to Graviton t4g.micro (20% cheaper, same performance)</td>
+<td><span class="resource-tag">Dashboard EC2s</span></td>
+<td><strong>$1.50/mo</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Domain</td>
+<td>Evaluate if all Route53 hosted zones are needed (each costs $0.50/mo)</td>
+<td><span class="resource-tag">Route53</span></td>
+<td><strong>$0.50/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Reserved Capacity</td>
+<td>Consider Reserved Instances for always-on t3.micro workloads (1-year commitment)</td>
+<td><span class="resource-tag">EC2</span></td>
+<td><strong>$2.50/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Monitoring</td>
+<td>Remove unused CloudWatch dashboards ($3/dashboard/month)</td>
+<td><span class="resource-tag">CloudWatch</span></td>
+<td><strong>$12.00/mo</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- Tagging Recommendations -->
+<div class="findings-section">
+<div class="findings-header"><h3>Tagging & Cost Allocation Recommendations</h3></div>
+<table class="findings-table">
+<thead><tr><th>Priority</th><th>Category</th><th>Recommendation</th><th>Resource</th><th>Impact</th><th>Effort</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Tagging Policy</td>
+<td>Enforce required tags (Name, Environment, Owner, Project, CostCenter) on all resources using AWS Organizations Tag Policies</td>
+<td><span class="resource-tag">Organization-wide</span></td>
+<td><strong>Cost visibility</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Untagged Resources</td>
+<td>Tag all EC2 instances, EBS volumes, and RDS databases with Environment and Owner tags for accurate chargeback</td>
+<td><span class="resource-tag">EC2, EBS, RDS</span></td>
+<td><strong>Chargeback accuracy</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Cost Allocation</td>
+<td>Activate cost allocation tags in the Billing Console to enable tag-based cost reports and budget filtering</td>
+<td><span class="resource-tag">Billing Console</span></td>
+<td><strong>Reporting</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Tag Automation</td>
+<td>Deploy AWS Config rule required-tags to detect and alert on non-compliant resources at creation time</td>
+<td><span class="resource-tag">AWS Config</span></td>
+<td><strong>Prevention</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>SCP Enforcement</td>
+<td>Create an SCP that denies resource creation without required tags (Environment, Owner) in production OUs</td>
+<td><span class="resource-tag">Organizations</span></td>
+<td><strong>Enforcement</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Tag Inheritance</td>
+<td>Enable tag inheritance for Auto Scaling groups so launched instances inherit group-level tags automatically</td>
+<td><span class="resource-tag">Auto Scaling</span></td>
+<td><strong>Consistency</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Tag Hygiene</td>
+<td>Standardize tag values (e.g., "production" vs "prod" vs "Production") using AWS Tag Editor bulk operations</td>
+<td><span class="resource-tag">All Resources</span></td>
+<td><strong>Data quality</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Automation</td>
+<td>Use AWS Lambda + EventBridge to auto-tag resources at creation with Creator, CreatedDate, and default Environment</td>
+<td><span class="resource-tag">Lambda</span></td>
+<td><strong>Auto-compliance</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- AI/ML Cost Optimization Recommendations -->
+<div class="findings-section">
+<div class="findings-header"><h3>AI/ML (FinOps for AI) Recommendations</h3></div>
+<table class="findings-table">
+<thead><tr><th>Priority</th><th>Category</th><th>Recommendation</th><th>Resource</th><th>Impact</th><th>Effort</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>SageMaker Endpoints</td>
+<td>Delete idle SageMaker endpoints not receiving traffic. Real-time endpoints bill per hour even with zero invocations</td>
+<td><span class="resource-tag">SageMaker</span></td>
+<td><strong>$50-500/mo per endpoint</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Notebook Instances</td>
+<td>Stop SageMaker notebook instances when not in use. Use lifecycle configs to auto-stop after idle timeout</td>
+<td><span class="resource-tag">SageMaker</span></td>
+<td><strong>$50-200/mo per notebook</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge critical">HIGH</span></td>
+<td>Bedrock Model Selection</td>
+<td>Use smaller/cheaper foundation models (Haiku vs Sonnet, Titan vs Claude) for simple tasks. Match model capability to task complexity</td>
+<td><span class="resource-tag">Bedrock</span></td>
+<td><strong>60-80% per-request savings</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>SageMaker Savings Plans</td>
+<td>Purchase SageMaker Savings Plans for consistent ML workloads (1 or 3-year commitment for up to 64% discount)</td>
+<td><span class="resource-tag">SageMaker</span></td>
+<td><strong>Up to 64% savings</strong></td>
+<td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Bedrock Provisioned Throughput</td>
+<td>Use Provisioned Throughput for high-volume Bedrock inference instead of on-demand pricing to reduce per-token costs</td>
+<td><span class="resource-tag">Bedrock</span></td>
+<td><strong>30-50% savings at scale</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Training Spot Instances</td>
+<td>Use SageMaker Managed Spot Training for fault-tolerant training jobs (up to 90% discount vs on-demand)</td>
+<td><span class="resource-tag">SageMaker</span></td>
+<td><strong>Up to 90% training cost reduction</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">MED</span></td>
+<td>Endpoint Auto-Scaling</td>
+<td>Configure SageMaker endpoint auto-scaling to scale down during low-traffic periods instead of fixed instance count</td>
+<td><span class="resource-tag">SageMaker</span></td>
+<td><strong>30-60% endpoint savings</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Bedrock Caching</td>
+<td>Implement prompt caching for repeated Bedrock queries. Cache common responses to reduce token consumption</td>
+<td><span class="resource-tag">Bedrock</span></td>
+<td><strong>20-40% token savings</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Multi-Model Endpoints</td>
+<td>Consolidate multiple SageMaker models onto single multi-model endpoints to share hosting infrastructure</td>
+<td><span class="resource-tag">SageMaker</span></td>
+<td><strong>40-70% hosting savings</strong></td>
+<td><span class="severity-badge high">HIGH</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">LOW</span></td>
+<td>Serverless Inference</td>
+<td>Move low-traffic SageMaker endpoints to Serverless Inference (scales to zero, pay only for invocations)</td>
+<td><span class="resource-tag">SageMaker</span></td>
+<td><strong>90%+ savings for bursty workloads</strong></td>
+<td><span class="severity-badge medium">MED</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- Category Summary -->
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">AWS Cost Optimization Hub</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Aggregates recommendations from Compute Optimizer, Trusted Advisor, and custom rules. Enable in Console for unified view.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">AWS Compute Optimizer</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">ML-based rightsizing for EC2, EBS, Lambda, ECS. Requires 7+ days of metric data for accurate recommendations.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">AWS Trusted Advisor</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Identifies idle load balancers, underutilized EBS volumes, unassociated Elastic IPs, and low-utilization EC2 instances.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">AWS FinOps Agent</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">AI-powered agent that investigates cost anomalies, generates optimization reports, and creates Jira tickets for action items.</p>
+</div>
+</div>

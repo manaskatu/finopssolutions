@@ -1,0 +1,22 @@
+<!-- Azure Remediation (Advisor-driven action guidance) -->
+{% set rem = data.azure_remediation if data else None %}
+{% if rem and rem.has_data and rem['items'] %}
+<div class="findings-section">
+<div class="findings-header"><h3>Azure Remediation Guidance</h3></div>
+<table class="findings-table">
+<thead><tr><th>Recommended Action</th><th>Resource</th><th>Impact</th><th>Portal</th></tr></thead>
+<tbody>
+{% for item in rem['items'] %}
+<tr>
+<td>{{ item.action }}</td>
+<td><span class="resource-tag">{{ item.resource }}</span></td>
+<td>{% if item.impact %}<span class="severity-badge medium">{{ item.impact }}</span>{% else %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}</td>
+<td>{% if item.portal_link %}<a href="{{ item.portal_link }}" target="_blank" rel="noopener">Open in Azure Portal</a>{% else %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state"><p>There is not enough data</p></div>
+{% endif %}

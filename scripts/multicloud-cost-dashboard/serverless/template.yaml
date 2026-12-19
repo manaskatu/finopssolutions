@@ -1,0 +1,635 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Multi-Cloud Cost Optimization Dashboard - serverless (CloudFront + AWS WAF + Lambda function URL +
+  Amazon Cognito + S3 + DynamoDB). Replaces the EC2 host; the Flask app, tabs and data are unchanged.
+
+Parameters:
+  DomainName:
+    Type: String
+    Description: Host name served by this stack now (for example new.cloud-cost-optimization.example.org)
+  ProductionDomainName:
+    Type: String
+    Default: ''
+    Description: Production host name. Added to the certificate now; added as a CloudFront alias only when IncludeProductionAlias=true (cutover).
+  IncludeProductionAlias:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+  CodeBucket:
+    Type: String
+  CodeKey:
+    Type: String
+  OriginSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Shared secret CloudFront sends in X-Origin-Verify; requests to the function URL without it are rejected.
+  AzureSecretName:
+    Type: String
+    Default: cloud-cost/azure-sp
+    Description: Secrets Manager secret (same region as the stack) holding the Azure service principal. Not required to exist at deploy time.
+  CarbonAgentRuntimeName:
+    Type: String
+    Default: carbon_emissions
+    Description: AgentCore runtime name of the Carbon agent (used to scope the invoke permission).
+  RemediationAgentRuntimeName:
+    Type: String
+    Default: finops_remediation_agent
+    Description: AgentCore runtime name of the Remediation agent (used to scope the invoke permission).
+  CarbonAgentArn:
+    Type: String
+    Default: ''
+    Description: Runtime ARN of the Carbon agent in this account. Empty = use carbon_agent_config.json inside the package.
+  RemediationAgentArn:
+    Type: String
+    Default: ''
+    Description: Runtime ARN of the Remediation agent in this account. Empty = use remediation_agent_config.json inside the package.
+  DefaultRegion:
+    Type: String
+    Default: us-east-1
+    Description: AWS region whose resources the dashboard shows first (DASHBOARD_DEFAULT_REGION).
+  LogRetentionDays:
+    Type: Number
+    Default: 30
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]
+  AllowedEmailDomains:
+    Type: String
+    Default: ''
+    Description: Optional comma-separated sign-up allow-list (for example example.com). Empty = any confirmed email, like Cost Continuum.
+  RateLimitPer5Min:
+    Type: Number
+    Default: 1000
+    MinValue: 100
+    Description: AWS WAF rate-based rule - requests per client IP per 5 minutes.
+
+Rules:
+  RequireUsEast1:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', us-east-1]
+        AssertDescription: Deploy in us-east-1 (CloudFront certificate and WAF scope CLOUDFRONT).
+
+Conditions:
+  HasProdName: !Not [!Equals [!Ref ProductionDomainName, '']]
+  UseProdAlias: !And [!Condition HasProdName, !Equals [!Ref IncludeProductionAlias, 'true']]
+  RestrictSignUp: !Not [!Equals [!Ref AllowedEmailDomains, '']]
+  HasCarbonArn: !Not [!Equals [!Ref CarbonAgentArn, '']]
+  HasRemediationArn: !Not [!Equals [!Ref RemediationAgentArn, '']]
+
+Resources:
+  # =============================================================== storage
+  DataBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    Properties:
+      VersioningConfiguration: {Status: Enabled}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldVersions
+            Status: Enabled
+            NoncurrentVersionExpiration: {NoncurrentDays: 30}
+
+  LoginHistoryTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    Properties:
+      TableName: !Sub '${AWS::StackName}-login-history'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: userId, AttributeType: S}
+        - {AttributeName: eventTime, AttributeType: S}
+        - {AttributeName: day, AttributeType: S}
+      KeySchema:
+        - {AttributeName: userId, KeyType: HASH}
+        - {AttributeName: eventTime, KeyType: RANGE}
+      GlobalSecondaryIndexes:
+        - IndexName: byDay
+          KeySchema:
+            - {AttributeName: day, KeyType: HASH}
+            - {AttributeName: eventTime, KeyType: RANGE}
+          Projection: {ProjectionType: ALL}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      SSESpecification: {SSEEnabled: true}
+
+  LockTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-locks'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: lockId, AttributeType: S}]
+      KeySchema: [{AttributeName: lockId, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}
+
+  # ================================================================== auth
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${AWS::StackName}-users'
+      DeletionProtection: ACTIVE
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - {Name: verified_email, Priority: 1}
+      LambdaConfig:
+        PostAuthentication: !GetAtt PostAuthFunction.Arn
+        PreSignUp: !If [RestrictSignUp, !GetAtt PreSignUpFunction.Arn, !Ref 'AWS::NoValue']
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: dashboard-web
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      IdTokenValidity: 60
+      AccessTokenValidity: 60
+      RefreshTokenValidity: 1
+      TokenValidityUnits: {IdToken: minutes, AccessToken: minutes, RefreshToken: days}
+
+  TriggerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]
+      Policies:
+        - PolicyName: login-history-write
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: dynamodb:PutItem, Resource: !GetAtt LoginHistoryTable.Arn}
+
+  PostAuthLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-post-auth', RetentionInDays: !Ref LogRetentionDays}
+
+  PostAuthFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: PostAuthLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-post-auth'
+      Description: Cognito Post Authentication trigger - records every successful sign-in (login history)
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt TriggerRole.Arn
+      Environment:
+        Variables: {LOGIN_TABLE: !Ref LoginHistoryTable}
+      Code:
+        ZipFile: |
+          import os, boto3
+          from datetime import datetime, timezone
+          ddb = boto3.client('dynamodb')
+          def handler(event, context):
+              try:
+                  attrs = event['request'].get('userAttributes', {})
+                  now = datetime.now(timezone.utc)
+                  item = {
+                      'userId': {'S': attrs.get('sub') or event['userName']},
+                      'eventTime': {'S': now.strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z#SIGN_IN'},
+                      'event': {'S': 'SIGN_IN'},
+                      'email': {'S': attrs.get('email', '')},
+                      'day': {'S': now.strftime('%Y-%m-%d')},
+                      'source': {'S': 'cognito-post-authentication'},
+                      'clientId': {'S': event.get('callerContext', {}).get('clientId', '')},
+                      'newDevice': {'S': str(event['request'].get('newDeviceUsed', False))},
+                  }
+                  ddb.put_item(TableName=os.environ['LOGIN_TABLE'], Item=item)
+              except Exception as e:  # never block a sign-in because history could not be written
+                  print('login history write failed:', repr(e))
+              return event
+
+  PostAuthPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PostAuthFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*'
+
+  PreSignUpFunction:
+    Type: AWS::Lambda::Function
+    Condition: RestrictSignUp
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-pre-signup'
+      Description: Cognito Pre Sign-up trigger - allow-list of email domains
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt TriggerRole.Arn
+      Environment:
+        Variables: {ALLOWED_DOMAINS: !Ref AllowedEmailDomains}
+      Code:
+        ZipFile: |
+          import os
+          ALLOWED = {d.strip().lower() for d in os.environ['ALLOWED_DOMAINS'].split(',') if d.strip()}
+          def handler(event, context):
+              email = event['request']['userAttributes'].get('email', '').lower()
+              if email.rsplit('@', 1)[-1] not in ALLOWED:
+                  raise Exception('Sign-up is restricted to approved email domains.')
+              return event
+
+  PreSignUpPermission:
+    Type: AWS::Lambda::Permission
+    Condition: RestrictSignUp
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PreSignUpFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !Sub 'arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*'
+
+  # ============================================================ dashboard
+  DashboardRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Serverless dashboard - same read-only permissions as cost-dashboard-ec2-role
+      AssumeRolePolicyDocument:
+        Statement:
+          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]
+      Policies:
+        # ---- copied verbatim from the live cost-dashboard-ec2-role inline policies ----
+        - PolicyName: CostDashboardReadOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Resource: '*'
+                Action:
+                  - ce:GetCostAndUsage
+                  - ce:GetCostAndUsageWithResources
+                  - ce:GetCostForecast
+                  - ce:GetUsageForecast
+                  - ce:GetDimensionValues
+                  - ce:GetTags
+                  - ce:GetCostCategories
+                  - ce:GetSavingsPlansCoverage
+                  - ce:GetSavingsPlansUtilization
+                  - ce:GetReservationCoverage
+                  - ce:GetReservationUtilization
+                  - ce:GetAnomalies
+                  - ce:GetAnomalyMonitors
+                  - ce:ListCostAllocationTags
+                  - budgets:ViewBudget
+                  - budgets:DescribeBudgets
+                  - cost-optimization-hub:ListRecommendations
+                  - cost-optimization-hub:GetRecommendation
+                  - compute-optimizer:GetEC2InstanceRecommendations
+                  - compute-optimizer:GetEBSVolumeRecommendations
+                  - compute-optimizer:GetLambdaFunctionRecommendations
+                  - compute-optimizer:GetEnrollmentStatus
+                  - organizations:ListAccounts
+                  - organizations:DescribeOrganization
+                  - sts:GetCallerIdentity
+                  - tag:GetResources
+                  - tag:GetTagKeys
+                  - tag:GetTagValues
+                  - sagemaker:ListEndpoints
+                  - sagemaker:DescribeEndpoint
+                  - sagemaker:ListTrainingJobs
+                  - sagemaker:DescribeTrainingJob
+                  - sagemaker:ListModels
+                  - sagemaker:ListNotebookInstances
+                  - sagemaker:DescribeNotebookInstance
+                  - bedrock:ListFoundationModels
+                  - bedrock:GetModelInvocationLoggingConfiguration
+                  - cloudwatch:GetMetricStatistics
+                  - cloudwatch:GetMetricData
+                  - cloudwatch:ListMetrics
+              - Sid: ComputeOptimizerRecommendationDeps
+                Effect: Allow
+                Resource: '*'
+                Action:
+                  - lambda:ListFunctions
+                  - lambda:ListProvisionedConcurrencyConfigs
+                  - ec2:DescribeInstances
+                  - autoscaling:DescribeAutoScalingGroups
+                  - autoscaling:DescribeAutoScalingInstances
+                  - ecs:ListServices
+                  - ecs:ListClusters
+                  - ecs:DescribeServices
+        - PolicyName: TechDebtReadOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: TechDebtReadOnly
+                Effect: Allow
+                Resource: '*'
+                Action:
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeSnapshots
+                  - ec2:DescribeAddresses
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeVpcs
+                  - rds:DescribeDBInstances
+                  - iam:ListUsers
+                  - iam:ListMFADevices
+                  - iam:ListAccessKeys
+                  - iam:GetAccessKeyLastUsed
+                  - iam:ListAttachedUserPolicies
+                  - config:DescribeConfigRules
+                  - config:DescribeComplianceByConfigRule
+                  - securityhub:GetFindings
+                  - license-manager:ListLicenseConfigurations
+                  - license-manager:ListUsageForLicenseConfiguration
+                  - eks:ListClusters
+                  - eks:DescribeCluster
+        - PolicyName: ResourceOptimizationReadOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ResourceOptimizationReadOnly
+                Effect: Allow
+                Resource: '*'
+                Action:
+                  - ce:GetSavingsPlansPurchaseRecommendation
+                  - ce:GetReservationPurchaseRecommendation
+                  - compute-optimizer:GetEnrollmentStatus
+                  - compute-optimizer:GetIdleRecommendations
+                  - compute-optimizer:GetAutoScalingGroupRecommendations
+                  - compute-optimizer:GetECSServiceRecommendations
+                  - compute-optimizer:GetRDSDatabaseRecommendations
+                  - rds:DescribeDBClusters          # dependency of GetRDSDatabaseRecommendations
+                  - bcm-data-exports:ListExports
+                  - bcm-data-exports:GetExport
+                  - bcm-data-exports:ListTables
+                  - cur:DescribeReportDefinitions
+                  - trustedadvisor:ListRecommendations
+                  - trustedadvisor:ListChecks
+        - PolicyName: ModelRoutingRagReadOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ModelRoutingRagReadOnly
+                Effect: Allow
+                Resource: '*'
+                Action:
+                  - bedrock:ListPromptRouters
+                  - bedrock:ListInferenceProfiles
+                  - bedrock:GetPromptRouter
+                  - bedrock:GetInferenceProfile
+                  - bedrock:ListKnowledgeBases
+                  - bedrock:GetKnowledgeBase
+                  - bedrock:ListDataSources
+                  - aoss:ListCollections
+                  - aoss:BatchGetCollection
+                  - kendra:ListIndices
+                  - kendra:DescribeIndex
+        - PolicyName: RemediationAgentInvoke
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: InvokeRemediationAgentRuntime
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource: !Sub 'arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/${RemediationAgentRuntimeName}-*'
+        - PolicyName: CarbonAgentInvoke
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: InvokeCarbonEmissionsAgentRuntime
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource: !Sub 'arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/${CarbonAgentRuntimeName}-*'
+        - PolicyName: AzureSecretRead
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ReadAzureSP
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${AzureSecretName}-*'
+        # ---- serverless-only: state, login history, background jobs ----
+        - PolicyName: ServerlessState
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${DataBucket.Arn}/data/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:DeleteItem]
+                Resource: !GetAtt LockTable.Arn
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt LoginHistoryTable.Arn
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-web'
+
+  DashboardLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-web', RetentionInDays: !Ref LogRetentionDays}
+
+  DashboardFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: DashboardLogGroup
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-web'
+      Description: Multi-Cloud Cost Optimization Dashboard (Flask via apig-wsgi)
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: lambda_handler.handler
+      MemorySize: 1024
+      Timeout: 300
+      Role: !GetAtt DashboardRole.Arn
+      Code: {S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey}
+      Environment:
+        Variables:
+          STORAGE: s3
+          DATA_BUCKET: !Ref DataBucket
+          LOCK_TABLE: !Ref LockTable
+          LOGIN_TABLE: !Ref LoginHistoryTable
+          AUTH_MODE: cognito
+          COGNITO_REGION: !Ref 'AWS::Region'
+          USER_POOL_ID: !Ref UserPool
+          USER_POOL_CLIENT_ID: !Ref UserPoolClient
+          REFRESH_TOKEN_DAYS: '1'
+          ORIGIN_SECRET: !Ref OriginSecret
+          ALLOWED_ORIGINS: !If
+            - HasProdName
+            - !Sub 'https://${DomainName},https://${ProductionDomainName}'
+            - !Sub 'https://${DomainName}'
+          DASHBOARD_AZURE_SECRET_NAME: !Ref AzureSecretName
+          DASHBOARD_DEFAULT_REGION: !Ref DefaultRegion
+          CARBON_AGENT_ARN: !If [HasCarbonArn, !Ref CarbonAgentArn, !Ref 'AWS::NoValue']
+          REMEDIATION_AGENT_ARN: !If [HasRemediationArn, !Ref RemediationAgentArn, !Ref 'AWS::NoValue']
+
+  DashboardFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt DashboardFunction.Arn
+      AuthType: NONE
+      InvokeMode: BUFFERED
+
+  DashboardUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunctionUrl
+      FunctionName: !Ref DashboardFunction
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+  DashboardUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref DashboardFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+
+  # ============================================================ edge + WAF
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref DomainName
+      SubjectAlternativeNames: !If [HasProdName, [!Ref ProductionDomainName], !Ref 'AWS::NoValue']
+      ValidationMethod: DNS
+      DomainValidationOptions: !If
+        - HasProdName
+        - - {DomainName: !Ref DomainName, HostedZoneId: !Ref HostedZoneId}
+          - {DomainName: !Ref ProductionDomainName, HostedZoneId: !Ref HostedZoneId}
+        - - {DomainName: !Ref DomainName, HostedZoneId: !Ref HostedZoneId}
+
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !Sub '${AWS::StackName}-web-acl'
+      Scope: CLOUDFRONT
+      DefaultAction: {Allow: {}}
+      VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: !Sub '${AWS::StackName}-web-acl'}
+      Rules:
+        - Name: RateLimitPerIp
+          Priority: 0
+          Action: {Block: {}}
+          Statement:
+            RateBasedStatement: {Limit: !Ref RateLimitPer5Min, AggregateKeyType: IP}
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: rate-limit}
+        - Name: AWSManagedRulesAmazonIpReputationList
+          Priority: 1
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesAmazonIpReputationList}
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: ip-reputation}
+        - Name: AWSManagedRulesCommonRuleSet
+          Priority: 2
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesCommonRuleSet}
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: common-rules}
+        - Name: AWSManagedRulesKnownBadInputsRuleSet
+          Priority: 3
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement: {VendorName: AWS, Name: AWSManagedRulesKnownBadInputsRuleSet}
+          VisibilityConfig: {SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: known-bad-inputs}
+
+  SecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-security-headers'
+        SecurityHeadersConfig:
+          StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Override: true}
+          ContentTypeOptions: {Override: true}
+          FrameOptions: {FrameOption: DENY, Override: true}
+          ReferrerPolicy: {ReferrerPolicy: strict-origin-when-cross-origin, Override: true}
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Multi-Cloud Cost Optimization Dashboard
+        Aliases: !If [UseProdAlias, [!Ref DomainName, !Ref ProductionDomainName], [!Ref DomainName]]
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        WebACLId: !GetAtt WebAcl.Arn
+        ViewerCertificate:
+          AcmCertificateArn: !Ref Certificate
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
+        Origins:
+          - Id: dashboard-lambda
+            DomainName: !Select [2, !Split ['/', !GetAtt DashboardFunctionUrl.FunctionUrl]]
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 5
+            OriginCustomHeaders:
+              - {HeaderName: X-Origin-Verify, HeaderValue: !Ref OriginSecret}
+        DefaultCacheBehavior:
+          TargetOriginId: dashboard-lambda
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # Managed-CachingDisabled
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+          ResponseHeadersPolicyId: !Ref SecurityHeaders
+        CacheBehaviors:
+          - PathPattern: /static/*
+            TargetOriginId: dashboard-lambda
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
+            ResponseHeadersPolicyId: !Ref SecurityHeaders
+
+  DnsA:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      AliasTarget: {DNSName: !GetAtt Distribution.DomainName, HostedZoneId: Z2FDTNDATAQYW2}
+  DnsAAAA:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: AAAA
+      AliasTarget: {DNSName: !GetAtt Distribution.DomainName, HostedZoneId: Z2FDTNDATAQYW2}
+
+Outputs:
+  SiteUrl: {Value: !Sub 'https://${DomainName}/'}
+  DistributionId: {Value: !Ref Distribution}
+  DistributionDomainName: {Value: !GetAtt Distribution.DomainName}
+  FunctionName: {Value: !Ref DashboardFunction}
+  FunctionUrl: {Value: !GetAtt DashboardFunctionUrl.FunctionUrl}
+  DataBucketName: {Value: !Ref DataBucket}
+  LoginHistoryTableName: {Value: !Ref LoginHistoryTable}
+  LockTableName: {Value: !Ref LockTable}
+  UserPoolId: {Value: !Ref UserPool}
+  UserPoolClientId: {Value: !Ref UserPoolClient}
+  WebAclArn: {Value: !GetAtt WebAcl.Arn}

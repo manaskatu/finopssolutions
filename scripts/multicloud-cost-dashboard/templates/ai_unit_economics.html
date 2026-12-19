@@ -1,0 +1,258 @@
+<!-- AI Unit Economics (FinOpsForAI sub-tab, AWS only). Real data only. -->
+{% if data and data.ai_unit_economics %}
+{% set ue = data.ai_unit_economics %}
+{% set nd = ue.no_data_message or 'Currently No Data is Available' %}
+{% set m = ue.metrics %}
+{% macro money(v) %}{% if v is none %}{{ nd }}{% elif v < 0.01 %}${{ "%.6f"|format(v) }}{% else %}${{ "%.4f"|format(v) }}{% endif %}{% endmacro %}
+{% macro num(v) %}{% if v is none %}{{ nd }}{% else %}{{ "{:,.0f}".format(v) }}{% endif %}{% endmacro %}
+{% macro ms(v) %}{% if v is none %}{{ nd }}{% else %}{{ "{:,.0f}".format(v) }} ms{% endif %}{% endmacro %}
+
+<div class="findings-section">
+<div class="findings-header"><h3>AI Unit Economics</h3></div>
+<p style="padding:0 16px 12px;color:var(--text-secondary,#9aa0a6);font-size:13px;">
+Window: {{ ue.window.start }} to {{ ue.window.end }} ({{ ue.window.days }} days), region {{ ue.window.region }}.
+Cost is gross usage (before credits) from Cost Explorer and may lag up to 24 hours.
+CPI and cost per token use Bedrock model cost because token and invocation counts exist only for Bedrock models.
+{% if ue.cost.region_mismatch %}<br><strong>Cost Explorer returned no Bedrock cost for this region while CloudWatch shows usage, so cost-based metrics are not shown.</strong>{% endif %}
+</p>
+</div>
+
+<!-- Six key metrics -->
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Cost Per Inference (CPI)</div>
+{% if m.cost_per_inference.has_data %}
+<div class="kpi-value">{{ money(m.cost_per_inference.value) }}</div>
+<div class="kpi-sub">${{ "%.4f"|format(m.cost_per_inference.numerator) }} / {{ num(m.cost_per_inference.denominator) }} requests</div>
+{% else %}
+<div class="kpi-value" style="font-size:16px;">{{ nd }}</div>
+{% endif %}
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Cost Per Token</div>
+{% if m.cost_per_token.has_data %}
+<div class="kpi-value">{{ money(m.cost_per_token.per_1k) }} <span style="font-size:12px;">/ 1K</span></div>
+<div class="kpi-sub">{{ money(m.cost_per_token.per_1m) }} per 1M tokens</div>
+{% else %}
+<div class="kpi-value" style="font-size:16px;">{{ nd }}</div>
+{% endif %}
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Cost Per User</div>
+<div class="kpi-value" style="font-size:16px;">{{ nd }}</div>
+<div class="kpi-sub">AI Spend / Active Users</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Revenue Per User (RPU)</div>
+<div class="kpi-value" style="font-size:16px;">{{ nd }}</div>
+<div class="kpi-sub">Revenue / User</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Gross Margin</div>
+<div class="kpi-value" style="font-size:16px;">{{ nd }}</div>
+<div class="kpi-sub">Healthy AI products target 60%-80%+</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Cost Per Outcome</div>
+<div class="kpi-value" style="font-size:16px;">{{ nd }}</div>
+<div class="kpi-sub">AI Cost / Business Outcomes</div>
+</div>
+</div>
+
+<!-- Total AI cost context -->
+<div class="categories-grid">
+<div class="category-card">
+<h4>Bedrock Model Cost</h4>
+<div class="kpi-value">{% if ue.cost.has_data %}${{ "%.4f"|format(ue.cost.bedrock_model_cost) }}{% else %}<span style="font-size:14px;">{{ nd }}</span>{% endif %}</div>
+<div class="kpi-sub">Gross usage, before credits</div>
+</div>
+<div class="category-card">
+<h4>Bedrock AgentCore Cost</h4>
+<div class="kpi-value">{% if ue.cost.agentcore_has_data %}${{ "%.4f"|format(ue.cost.agentcore_cost) }}{% else %}<span style="font-size:14px;">{{ nd }}</span>{% endif %}</div>
+<div class="kpi-sub">Gross usage, before credits (excluded from CPI and cost per token)</div>
+</div>
+<div class="category-card">
+<h4>Total AI Cost (Bedrock + AgentCore)</h4>
+<div class="kpi-value">{% if ue.cost.has_data or ue.cost.agentcore_has_data %}${{ "%.4f"|format(ue.cost.total_cost) }}{% else %}<span style="font-size:14px;">{{ nd }}</span>{% endif %}</div>
+<div class="kpi-sub">Gross usage, trailing {{ ue.window.days }} days</div>
+</div>
+</div>
+
+<!-- CPI detail -->
+<div class="findings-section">
+<div class="findings-header"><h3>Cost Per Inference (CPI)</h3></div>
+<p style="padding:0 16px;font-size:13px;">Total AI Cost / Number of Requests. Targets: Consumer AI: pennies. Enterprise AI: cents to dollars.</p>
+{% if m.cost_per_inference.has_data %}
+<table class="findings-table">
+<thead><tr><th>Model</th><th>Cost (30d)</th><th>Requests</th><th>Cost Per Inference</th></tr></thead>
+<tbody>
+<tr><td><strong>All Bedrock models</strong></td><td>${{ "%.4f"|format(m.cost_per_inference.numerator) }}</td><td>{{ num(m.cost_per_inference.denominator) }}</td><td>{{ money(m.cost_per_inference.value) }}</td></tr>
+{% for r in m.cost_per_inference.by_model %}
+<tr><td><span class="resource-tag">{{ r.model_id }}</span></td><td>${{ "%.4f"|format(r.numerator) }}</td><td>{{ num(r.denominator) }}</td><td>{{ money(r.value) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<!-- Cost per token detail -->
+<div class="findings-section">
+<div class="findings-header"><h3>Cost Per Token</h3></div>
+<p style="padding:0 16px;font-size:13px;">Spend / Tokens. Critical for GenAI applications.</p>
+{% if m.cost_per_token.has_data %}
+<table class="findings-table">
+<thead><tr><th>Scope</th><th>Per 1K Tokens</th><th>Per 1M Tokens</th><th>Input Per 1K</th><th>Output Per 1K</th></tr></thead>
+<tbody>
+<tr><td><strong>All Bedrock models</strong> ({{ num(m.cost_per_token.total_tokens) }} tokens)</td>
+<td>{{ money(m.cost_per_token.per_1k) }}</td><td>{{ money(m.cost_per_token.per_1m) }}</td>
+<td>{{ money(m.cost_per_token.input_per_1k) }}</td><td>{{ money(m.cost_per_token.output_per_1k) }}</td></tr>
+{% for r in m.cost_per_token.by_model %}
+<tr><td><span class="resource-tag">{{ r.model_id }}</span></td>
+<td>{{ money(r.per_1k) }}</td><td>{{ money(r.per_1m) }}</td>
+<td>{{ money(r.input_per_1k) }}</td><td>{{ money(r.output_per_1k) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+
+<!-- Cost per outcome / margin reference -->
+<div class="findings-section">
+<div class="findings-header"><h3>Cost Per Outcome and Gross Margin</h3></div>
+<p style="padding:0 16px;font-size:13px;">Cost Per Outcome is the most important enterprise metric. Gross Margin = (Revenue - AI Cost) / Revenue; healthy AI products generally target 60%-80%+.</p>
+<table class="findings-table">
+<thead><tr><th>Use Case</th><th>Outcome</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Security Copilot</td><td>Cost per Incident Resolved</td><td>{{ nd }}</td></tr>
+<tr><td>Healthcare AI</td><td>Cost per Diagnosis</td><td>{{ nd }}</td></tr>
+<tr><td>Claims AI</td><td>Cost per Claim Processed</td><td>{{ nd }}</td></tr>
+<tr><td>Supply Chain AI</td><td>Cost per Forecast</td><td>{{ nd }}</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- Executive KPIs -->
+<div class="findings-section">
+<div class="findings-header"><h3>Executive KPIs for CIOs, CTOs and Enterprise Architects</h3></div>
+<table class="findings-table">
+<thead><tr><th>Category</th><th>KPI</th><th>Value</th><th>Source / Note</th></tr></thead>
+<tbody>
+<tr><td>Financial</td><td>Cost per AI Request</td>
+<td>{% if m.cost_per_inference.has_data %}{{ money(m.cost_per_inference.value) }}{% else %}{{ nd }}{% endif %}</td>
+<td>Cost Explorer (gross Usage) / CloudWatch AWS/Bedrock Invocations</td></tr>
+<tr><td>Financial</td><td>Cost per User</td><td>{{ nd }}</td><td>No data source (active users not available)</td></tr>
+<tr><td>Financial</td><td>Business Value Generated</td><td>{{ nd }}</td><td>No data source</td></tr>
+<tr><td>Performance</td><td>Latency</td>
+<td>{% if ue.usage.latency_has_data %}Avg {{ ms(ue.usage.avg_latency_ms) }}
+{% for r in ue.usage.models if r.avg_latency_ms is not none %}<br><span class="resource-tag">{{ r.model_id }}</span> {{ ms(r.avg_latency_ms) }}{% endfor %}
+{% if ue.usage.ttft_has_data %}<br>Time to first token: {{ ms(ue.usage.avg_ttft_ms) }}{% endif %}
+{% else %}{{ nd }}{% endif %}</td>
+<td>CloudWatch AWS/Bedrock InvocationLatency / TimeToFirstToken (average)</td></tr>
+<tr><td>Performance</td><td>Accuracy</td><td>{{ nd }}</td><td>No data source</td></tr>
+<tr><td>Productivity</td><td>Hours Saved</td><td>{{ nd }}</td><td>No data source</td></tr>
+<tr><td>Operations</td><td>GPU Utilization</td>
+<td>{% if ue.gpu.has_data %}{{ "%.1f"|format(ue.gpu.avg_gpu_utilization) }}%{% else %}{{ nd }}{% endif %}</td>
+<td>{% if ue.gpu.has_data %}CloudWatch SageMaker endpoints GPUUtilization ({{ ue.gpu.endpoints|length }} variant(s)){% else %}No SageMaker endpoint GPU metrics{% endif %}</td></tr>
+<tr><td>Operations</td><td>Token Consumption</td>
+<td>{% if ue.usage.totals.total_tokens > 0 %}In {{ num(ue.usage.totals.input_tokens) }} / Out {{ num(ue.usage.totals.output_tokens) }} / Total {{ num(ue.usage.totals.total_tokens) }}{% else %}{{ nd }}{% endif %}</td>
+<td>CloudWatch AWS/Bedrock InputTokenCount / OutputTokenCount (sum, {{ ue.window.days }} days)</td></tr>
+<tr><td>Strategic</td><td>ROI</td><td>{{ nd }}</td><td>No data source</td></tr>
+<tr><td>Strategic</td><td>Payback Period</td><td>{{ nd }}</td><td>No data source</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- Charts -->
+<div class="charts-grid">
+{% set chart_defs = [('ueDailyUsage','Daily Invocations and Tokens','daily_usage'),('ueTokenSplit','Input vs Output Tokens','token_split'),('ueCostByModel','Cost by Model','cost_by_model'),('ueUnitCost','Cost Per Inference and Cost Per 1K Tokens by Model','unit_cost_by_model'),('ueLatency','Average Latency by Model (ms)','latency_by_model'),('ueDailyCost','Daily Gross Bedrock Cost','daily_cost')] %}
+{% for cid, title, flag in chart_defs %}
+<div class="chart-card">
+<h4>{{ title }}</h4>
+{% if ue.charts[flag] %}
+<div class="chart-container"><canvas id="{{ cid }}"></canvas></div>
+{% else %}
+<div class="empty-state"><p>{{ nd }}</p></div>
+{% endif %}
+</div>
+{% endfor %}
+</div>
+
+<!-- Formulas -->
+<div class="findings-section">
+<div class="findings-header"><h3>How these are calculated</h3></div>
+<ul style="padding:0 16px 12px 32px;font-size:13px;line-height:1.7;">
+<li>Cost Per Inference (CPI) = Total AI Cost / Number of Requests</li>
+<li>Cost Per Token = Spend / Tokens (shown per 1K and per 1M, input and output split)</li>
+<li>Cost Per User = AI Spend / Active Users</li>
+<li>Revenue Per User (RPU) = Revenue / User</li>
+<li>Gross Margin = (Revenue - AI Cost) / Revenue</li>
+<li>Cost Per Outcome = AI Cost / Business Outcomes</li>
+<li>Cost is gross usage (RECORD_TYPE=Usage) from Cost Explorer for the selected region, summed across the trailing {{ ue.window.days }} days. Requests and tokens come from CloudWatch AWS/Bedrock for the same days. Any ratio with a missing or zero denominator shows "{{ nd }}".</li>
+</ul>
+</div>
+
+<script>
+(function(){
+  if (typeof Chart === 'undefined') { return; }
+  function mk(id, cfg){ var el=document.getElementById(id); if(el){ new Chart(el, cfg); } }
+  var daily = {{ ue.usage.daily | tojson }};
+  var costDaily = {{ ue.cost.daily | tojson }};
+  var models = {{ ue.usage.models | tojson }};
+  var costModels = {{ ue.cost.by_model | tojson }};
+  var cpi = {{ m.cost_per_inference.by_model | tojson }};
+  var cpt = {{ m.cost_per_token.by_model | tojson }};
+  var totals = {{ ue.usage.totals | tojson }};
+  var palette = ['#4fc3f7','#66bb6a','#ffd54f','#ff8a65','#ba68c8','#4db6ac','#f06292'];
+  var tick = { color: '#9aa0a6' };
+  var grid = { color: 'rgba(45,58,74,0.5)' };
+  var legend = { labels: { color: '#e6edf3' } };
+  var base = { responsive: true, maintainAspectRatio: false };
+  function lbl(a, k){ return a.map(function(r){ return r[k]; }); }
+
+  mk('ueDailyUsage', { type: 'line',
+    data: { labels: lbl(daily,'date'), datasets: [
+      { label: 'Invocations', data: lbl(daily,'invocations'), borderColor: 'rgba(79,195,247,1)', backgroundColor: 'rgba(79,195,247,0.15)', yAxisID: 'y', tension: 0.3 },
+      { label: 'Tokens', data: lbl(daily,'total_tokens'), borderColor: 'rgba(255,213,79,1)', backgroundColor: 'rgba(255,213,79,0.15)', yAxisID: 'y1', tension: 0.3 } ] },
+    options: Object.assign({}, base, { plugins: { legend: legend }, scales: {
+      x: { ticks: tick, grid: { display: false } },
+      y: { position: 'left', ticks: tick, grid: grid, title: { display: true, text: 'Invocations', color: '#9aa0a6' } },
+      y1: { position: 'right', ticks: tick, grid: { display: false }, title: { display: true, text: 'Tokens', color: '#9aa0a6' } } } }) });
+
+  mk('ueTokenSplit', { type: 'doughnut',
+    data: { labels: ['Input tokens','Output tokens'], datasets: [{ data: [totals.input_tokens, totals.output_tokens], backgroundColor: ['#4fc3f7','#ffd54f'] }] },
+    options: Object.assign({}, base, { plugins: { legend: { position: 'right', labels: { color: '#e6edf3', font: { size: 10 } } } } }) });
+
+  mk('ueCostByModel', { type: 'doughnut',
+    data: { labels: lbl(costModels,'model_id'), datasets: [{ data: lbl(costModels,'cost'), backgroundColor: palette }] },
+    options: Object.assign({}, base, { plugins: { legend: { position: 'right', labels: { color: '#e6edf3', font: { size: 10 } } } } }) });
+
+  var unitLabels = Array.from(new Set(lbl(cpi,'model_id').concat(lbl(cpt,'model_id'))));
+  function pick(a, id, k){ var r = a.filter(function(x){ return x.model_id === id; })[0]; return r ? r[k] : null; }
+  mk('ueUnitCost', { type: 'bar',
+    data: { labels: unitLabels, datasets: [
+      { label: 'Cost per inference ($)', data: unitLabels.map(function(i){ return pick(cpi,i,'value'); }), backgroundColor: 'rgba(79,195,247,0.7)', yAxisID: 'y' },
+      { label: 'Cost per 1K tokens ($)', data: unitLabels.map(function(i){ return pick(cpt,i,'per_1k'); }), backgroundColor: 'rgba(255,213,79,0.7)', yAxisID: 'y1' } ] },
+    options: Object.assign({}, base, { plugins: { legend: legend }, scales: {
+      x: { ticks: tick, grid: { display: false } },
+      y: { position: 'left', ticks: tick, grid: grid },
+      y1: { position: 'right', ticks: tick, grid: { display: false } } } }) });
+
+  var latModels = models.filter(function(r){ return r.avg_latency_ms !== null; });
+  mk('ueLatency', { type: 'bar',
+    data: { labels: lbl(latModels,'model_id'), datasets: [{ label: 'Avg latency (ms)', data: lbl(latModels,'avg_latency_ms'), backgroundColor: 'rgba(102,187,106,0.7)' }] },
+    options: Object.assign({}, base, { plugins: { legend: legend }, scales: {
+      x: { ticks: tick, grid: { display: false } }, y: { ticks: tick, grid: grid } } }) });
+
+  mk('ueDailyCost', { type: 'line',
+    data: { labels: lbl(costDaily,'date'), datasets: [{ label: 'Gross Bedrock cost ($)', data: lbl(costDaily,'cost'), borderColor: 'rgba(79,195,247,1)', backgroundColor: 'rgba(79,195,247,0.15)', fill: true, tension: 0.3 }] },
+    options: Object.assign({}, base, { plugins: { legend: legend }, scales: {
+      x: { ticks: tick, grid: { display: false } }, y: { ticks: tick, grid: grid } } }) });
+})();
+</script>
+{% else %}
+<div class="empty-state"><p>Click Refresh Data to collect AI Unit Economics</p></div>
+{% endif %}

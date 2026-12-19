@@ -1,0 +1,47 @@
+<!-- Azure Container Cost Optimization (AKS / Container Instances / Registry) -->
+{% set cc = data.azure_container_cost if data else None %}
+{% if cc and cc.has_data and (cc.services or cc.clusters) %}
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Container Spend (MTD)</div>
+<div class="kpi-value">${{ "%.2f"|format(cc.total_cost) }}</div>
+<div class="kpi-sub">AKS, Container Instances &amp; Registry</div>
+</div>
+</div>
+
+{% if cc.services %}
+<div class="findings-section">
+<div class="findings-header"><h3>Container Service Costs</h3></div>
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Cost</th></tr></thead>
+<tbody>
+{% for svc in cc.services %}
+<tr>
+<td><strong>{{ svc.service }}</strong></td>
+<td>${{ "%.2f"|format(svc.cost) }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+{% if cc.clusters %}
+<div class="findings-section">
+<div class="findings-header"><h3>AKS Managed Clusters</h3></div>
+<table class="findings-table">
+<thead><tr><th>Cluster</th><th>Location</th></tr></thead>
+<tbody>
+{% for cl in cc.clusters %}
+<tr>
+<td><span class="resource-tag">{{ cl.name }}</span></td>
+<td>{{ cl.location }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>There is not enough data</p></div>
+{% endif %}

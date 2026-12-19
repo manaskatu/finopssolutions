@@ -1,0 +1,74 @@
+<!-- Cost Anomalies Tab -->
+{% if data %}
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Anomalies (Last 30 Days)</div>
+<div class="kpi-value">{{ data.anomalies.count }}</div>
+<div class="kpi-sub">Detected by Cost Anomaly Detection</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Total Impact</div>
+<div class="kpi-value">${{ "%.2f"|format(data.anomalies['items']|map(attribute='impact')|list|sum) }}</div>
+<div class="kpi-sub">Unexpected cost increase</div>
+</div>
+{% if current_provider != 'azure' %}
+<div class="kpi-card">
+<div class="kpi-label">Detection Monitor</div>
+<div class="kpi-value">Active</div>
+<div class="kpi-sub">FinOpsAgent-AllServices</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Auto-Investigation</div>
+<div class="kpi-value">Enabled</div>
+<div class="kpi-sub">Via AWS FinOps Agent</div>
+</div>
+{% endif %}
+</div>
+
+{% if current_provider != 'azure' %}
+<!-- Anomaly Pipeline -->
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">1. Detection</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">AWS Cost Anomaly Detection monitors cost patterns and flags unexpected changes</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">2. Investigation</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">AWS FinOps Agent correlates with CloudTrail to identify root cause</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">3. Notification</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Summary posted to Slack/Jira with root cause and remediation</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">4. Remediation</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Engineer reviews and executes fix (human-in-the-loop)</p>
+</div>
+</div>
+{% endif %}
+
+<!-- Anomalies Table -->
+<div class="findings-section">
+<div class="findings-header"><h3>Recent Cost Anomalies</h3></div>
+{% if data.anomalies['items'] %}
+<table class="findings-table">
+<thead><tr><th>Date</th><th>Service</th><th>Impact</th><th>Score</th><th>Status</th></tr></thead>
+<tbody>
+{% for a in data.anomalies['items'] %}
+<tr>
+<td>{{ a.start_date }}</td>
+<td><span class="resource-tag">{{ a.service }}</span></td>
+<td><strong>${{ "%.2f"|format(a.impact) }}</strong></td>
+<td>{{ "%.0f"|format(a.score * 100) }}%</td>
+<td><span class="severity-badge {% if a.status == 'NO_FEEDBACK' %}medium{% else %}low{% endif %}">{{ a.status }}</span></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>No cost anomalies detected in the last 30 days. Your spending patterns are stable.</p></div>
+{% endif %}
+</div>
+{% else %}
+<div class="empty-state"><h2>No Data Available</h2><p>Click "Refresh Data" to check for cost anomalies.</p></div>
+{% endif %}

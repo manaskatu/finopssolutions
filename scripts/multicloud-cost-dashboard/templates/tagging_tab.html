@@ -1,0 +1,143 @@
+<!-- Tagging Compliance Tab -->
+{% if data and data.untagged_resources %}
+{% set tagging = data.untagged_resources %}
+{% set summary = tagging.summary %}
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Total Resources Scanned</div>
+<div class="kpi-value">{{ summary.total_resources }}</div>
+<div class="kpi-sub">In {{ data.region }}</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Fully Untagged</div>
+<div class="kpi-value" style="color:var(--critical)">{{ summary.fully_untagged }}</div>
+<div class="kpi-sub">No tags at all</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Missing Required Tags</div>
+<div class="kpi-value" style="color:var(--high)">{{ summary.missing_required_tags }}</div>
+<div class="kpi-sub">Missing one or more required tags</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Compliance Rate</div>
+{% if summary.total_resources > 0 %}
+{% set compliance = (((summary.total_resources - summary.missing_required_tags) / summary.total_resources) * 100)|round(1) %}
+<div class="kpi-value" style="color:{% if compliance >= 80 %}var(--accent-green){% elif compliance >= 50 %}var(--accent-yellow){% else %}var(--critical){% endif %}">{{ compliance }}%</div>
+{% else %}
+<div class="kpi-value">N/A</div>
+{% endif %}
+<div class="kpi-sub">Resources with all required tags</div>
+</div>
+</div>
+
+<!-- Required Tags Legend -->
+<div class="findings-section">
+<div class="findings-header"><h3>Required Tags Policy</h3></div>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Name</span><span class="card-score" style="color:var(--critical)">{{ summary.by_missing_tag.get('Name', 0) }} missing</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Human-readable resource identifier for operational clarity</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Environment</span><span class="card-score" style="color:var(--critical)">{{ summary.by_missing_tag.get('Environment', 0) }} missing</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">dev / staging / prod — critical for cost allocation and scheduling</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Owner</span><span class="card-score" style="color:var(--high)">{{ summary.by_missing_tag.get('Owner', 0) }} missing</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Team or individual responsible for the resource</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Project</span><span class="card-score" style="color:var(--high)">{{ summary.by_missing_tag.get('Project', 0) }} missing</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Project or workload the resource belongs to</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">CostCenter</span><span class="card-score" style="color:var(--medium)">{{ summary.by_missing_tag.get('CostCenter', 0) }} missing</span></div>
+<p style="color:#9aa0a6;font-size:0.85rem;margin-top:8px">Finance cost center for chargeback/showback reporting</p>
+</div>
+</div>
+</div>
+
+<!-- By Service Breakdown -->
+<div class="findings-section">
+<div class="findings-header"><h3>Tagging Gaps by Service</h3></div>
+{% if summary.by_service %}
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Total Resources</th><th>Fully Untagged</th><th>Missing Required Tags</th><th>Compliance</th></tr></thead>
+<tbody>
+{% for service, counts in summary.by_service.items()|sort(attribute='1.missing_required', reverse=true) %}
+{% if counts.missing_required > 0 %}
+<tr>
+<td><strong>{{ service }}</strong></td>
+<td>{{ counts.total }}</td>
+<td>{% if counts.untagged > 0 %}<span style="color:var(--critical)">{{ counts.untagged }}</span>{% else %}0{% endif %}</td>
+<td>{% if counts.missing_required > 0 %}<span style="color:var(--high)">{{ counts.missing_required }}</span>{% else %}0{% endif %}</td>
+<td>
+{% set svc_compliance = (((counts.total - counts.missing_required) / counts.total) * 100)|round(0)|int if counts.total > 0 else 0 %}
+<div class="cost-bar"><div class="cost-bar-fill" style="width:{{ svc_compliance }}%;background:{% if svc_compliance >= 80 %}var(--accent-green){% elif svc_compliance >= 50 %}var(--accent-yellow){% else %}var(--critical){% endif %}"></div></div>
+{{ svc_compliance }}%
+</td>
+</tr>
+{% endif %}
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<div class="empty-state"><p>No service data available.</p></div>
+{% endif %}
+</div>
+
+<!-- Untagged Resources Detail Table -->
+<div class="findings-section">
+<div class="findings-header"><h3>Untagged Resources ({{ tagging.resources|length }}{% if tagging.resources|length >= 200 %}+{% endif %})</h3></div>
+{% if tagging.resources %}
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Resource ID</th><th>Missing Tags</th><th>Existing Tags</th><th>Severity</th></tr></thead>
+<tbody>
+{% for res in tagging.resources[:100] %}
+<tr>
+<td><span class="resource-tag">{{ res.service }}</span></td>
+<td style="font-family:monospace;font-size:0.8rem;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ res.arn }}">{{ res.resource_id }}</td>
+<td>
+{% for tag in res.missing_tags %}
+<span class="severity-badge {% if tag in ['Name', 'Environment'] %}critical{% elif tag in ['Owner', 'Project'] %}high{% else %}medium{% endif %}" style="margin:2px">{{ tag }}</span>
+{% endfor %}
+</td>
+<td style="font-size:0.75rem;color:var(--text-secondary);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+{% if res.existing_tags %}
+{% for k, v in res.existing_tags.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}
+{% else %}
+<em>None</em>
+{% endif %}
+</td>
+<td>
+{% if res.fully_untagged %}
+<span class="severity-badge critical">UNTAGGED</span>
+{% elif res.missing_tags|length >= 4 %}
+<span class="severity-badge high">HIGH</span>
+{% elif res.missing_tags|length >= 2 %}
+<span class="severity-badge medium">MEDIUM</span>
+{% else %}
+<span class="severity-badge low">LOW</span>
+{% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% if tagging.resources|length > 100 %}
+<p style="color:var(--text-secondary);font-size:0.82rem;margin-top:12px;text-align:center">Showing first 100 of {{ tagging.resources|length }} resources. Use the API endpoint <code>/api/snapshot?region={{ data.region }}</code> for the full list.</p>
+{% endif %}
+{% else %}
+<div class="empty-state"><p>All resources have required tags. Great job!</p></div>
+{% endif %}
+</div>
+
+{% if tagging.error is defined %}
+<p style="color:var(--accent-yellow);font-size:0.82rem;padding:12px;background:rgba(255,213,79,0.1);border:1px solid rgba(255,213,79,0.3);border-radius:8px">
+<strong>Note:</strong> {{ tagging.error }}
+</p>
+{% endif %}
+
+{% else %}
+<div class="empty-state"><h2>No Tagging Data Available</h2><p>Click "Refresh Data" to scan resources for tagging compliance in this region.</p></div>
+{% endif %}

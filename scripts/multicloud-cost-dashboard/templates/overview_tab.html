@@ -1,0 +1,117 @@
+<!-- Cost Overview Tab -->
+{% if data %}
+<!-- KPI Cards -->
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Current Month (MTD)</div>
+<div class="kpi-value">${{ "%.2f"|format(data.cost_by_service|map(attribute='cost')|list|sum if data.cost_by_service else 0) }}</div>
+<div class="kpi-sub">{{ data.current_month.start }} to {{ data.current_month.end }}</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Last Month (Full)</div>
+<div class="kpi-value">${{ "%.2f"|format(data.last_month.total) }}</div>
+<div class="kpi-sub">{{ data.last_month.start }} to {{ data.last_month.end }}</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Forecast (Rest of Month)</div>
+<div class="kpi-value">${{ "%.2f"|format(data.forecast.total) }}</div>
+<div class="kpi-sub">Projected remaining spend</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Active Services</div>
+<div class="kpi-value">{{ data.cost_by_service|length }}</div>
+<div class="kpi-sub">With cost this month</div>
+</div>
+{% if current_provider == 'aws' %}
+<div class="kpi-card">
+<div class="kpi-label">Cost Covered by Credits</div>
+<div class="kpi-value">${{ "%.2f"|format((data.current_month.credits_applied if data.current_month.credits_applied is defined else 0)|abs) }}</div>
+<div class="kpi-sub">Net after credits: ${{ "%.2f"|format(data.current_month.net|default(0)) }}</div>
+</div>
+{% endif %}
+</div>
+
+<!-- Charts -->
+<div class="charts-grid">
+<div class="chart-card">
+<h3>Daily Cost Trend (14 Days)</h3>
+<div class="chart-container"><canvas id="dailyChart"></canvas></div>
+</div>
+<div class="chart-card">
+<h3>Cost by Service</h3>
+<div class="chart-container"><canvas id="serviceChart"></canvas></div>
+</div>
+</div>
+
+<!-- Services Table -->
+<div class="findings-section">
+<div class="findings-header"><h3>Cost Breakdown by Service ({{ data.cost_by_service|length }} services)</h3></div>
+<table class="findings-table">
+<thead><tr><th>Service</th><th>Cost (MTD)</th><th>% of Total</th></tr></thead>
+<tbody>
+{% set total_cost = data.cost_by_service|map(attribute='cost')|list|sum %}
+{% set total = total_cost if total_cost > 0 else 1 %}
+{% for svc in data.cost_by_service[:20] %}
+<tr>
+<td>{{ svc.service }}</td>
+<td><strong>${{ "%.2f"|format(svc.cost) }}</strong></td>
+<td>
+<div class="cost-bar"><div class="cost-bar-fill" style="width:{{ (svc.cost/total*100)|int }}%"></div></div>
+{{ "%.1f"|format(svc.cost/total*100) }}%
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<script>
+// Daily cost chart
+const dailyData = {{ data.daily_costs | tojson }};
+new Chart(document.getElementById('dailyChart'), {
+  type: 'line',
+  data: {
+    labels: dailyData.map(d => d.date.slice(5)),
+    datasets: [{
+      label: 'Daily Cost ($)',
+      data: dailyData.map(d => d.cost),
+      borderColor: '#4fc3f7',
+      backgroundColor: 'rgba(79,195,247,0.1)',
+      fill: true,
+      tension: 0.3
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {legend: {display: false}},
+    scales: {
+      x: {grid: {display: false}, ticks: {color: '#9aa0a6'}},
+      y: {grid: {color: '#2d3a4a'}, ticks: {color: '#9aa0a6', callback: v => '$'+v.toFixed(2)}}
+    }
+  }
+});
+
+// Service cost chart
+const svcData = {{ data.cost_by_service[:8] | tojson }};
+new Chart(document.getElementById('serviceChart'), {
+  type: 'doughnut',
+  data: {
+    labels: svcData.map(s => s.service.replace('Amazon ','').replace('AWS ','')),
+    datasets: [{
+      data: svcData.map(s => s.cost),
+      backgroundColor: ['#4fc3f7','#ab47bc','#ff8a65','#ffd54f','#66bb6a','#ef5350','#78909c','#26c6da'],
+      borderWidth: 2, borderColor: '#1e2a3a'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {legend: {position: 'right', labels: {color: '#9aa0a6', padding: 8, font: {size: 11}}}}
+  }
+});
+</script>
+{% else %}
+<div class="empty-state">
+<h2>No Cost Data Available</h2>
+<p>Click "Refresh Data" to run the first cost collection scan.</p>
+</div>
+{% endif %}

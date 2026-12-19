@@ -1,0 +1,21 @@
+<!-- Azure AI Token Optimization (per-account token metrics from Azure Monitor) -->
+{% set tok = data.azure_ai_tokens if data else None %}
+{% if tok and tok.has_data and tok.metrics %}
+<div class="findings-section">
+<div class="findings-header"><h3>Azure OpenAI Token Usage</h3></div>
+<table class="findings-table">
+<thead><tr><th>Account</th><th>Processed Prompt Tokens</th><th>Generated Tokens</th></tr></thead>
+<tbody>
+{% for m in tok.metrics %}
+<tr>
+<td><span class="resource-tag">{{ m.account }}</span></td>
+<td>{% if m.processed_prompt_tokens is not none %}{{ "%.0f"|format(m.processed_prompt_tokens) }}{% else %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}</td>
+<td>{% if m.generated_tokens is not none %}{{ "%.0f"|format(m.generated_tokens) }}{% else %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<div class="empty-state"><p>There is not enough data</p></div>
+{% endif %}

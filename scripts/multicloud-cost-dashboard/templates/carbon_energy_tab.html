@@ -1,0 +1,231 @@
+<!-- Carbon and energy optimization tab (AWS only)
+     Data: data.carbon_energy, filled on "Refresh Data" by the 'Carbon Emissions'
+     Amazon Bedrock AgentCore agent (carbon_agent/). Reported emissions come from the
+     AWS Sustainability API; the per-host energy estimate follows the Dynatrace
+     carbon.measurement model; savings come from AWS Compute Optimizer. -->
+{% macro num(v, fmt='%.2f', suffix='') -%}
+{%- if v is none or v is not defined -%}<span style="color:var(--text-secondary)">&mdash;</span>{%- else -%}{{ fmt|format(v) }}{{ suffix }}{%- endif -%}
+{%- endmacro %}
+{% macro st(s) -%}
+{%- if s == 'ok' -%}<span class="severity-badge low">Live data</span>
+{%- elif s == 'empty' -%}<span class="severity-badge medium">No findings</span>
+{%- elif s in ['unavailable','skipped'] -%}<span class="severity-badge high">Unavailable</span>
+{%- else -%}<span class="severity-badge critical">Error</span>{%- endif -%}
+{%- endmacro %}
+<style>
+.ce-meta { color:var(--text-secondary); font-size:0.78rem; margin:6px 0 12px; line-height:1.6; }
+.ce-meta code { background:var(--bg-secondary); padding:1px 6px; border-radius:4px; font-size:0.76rem; }
+.ce-note { font-size:0.84rem; padding:10px 12px; border-radius:8px; margin:8px 0 12px; background:rgba(255,213,79,0.08); border:1px solid rgba(255,213,79,0.25); line-height:1.5; }
+.ce-note.bad { background:rgba(239,83,80,0.08); border-color:rgba(239,83,80,0.3); }
+.ce-agent { background:linear-gradient(135deg, rgba(79,195,247,0.08), rgba(102,187,106,0.06)); border:1px solid rgba(79,195,247,0.3); border-radius:12px; padding:20px; margin-bottom:20px; }
+.ce-agent h3 { margin:0 0 6px; }
+.ce-summary { font-size:0.92rem; line-height:1.6; margin:10px 0 14px; color:var(--text-primary); }
+.ce-insights { margin:0 0 6px 18px; color:var(--text-secondary); font-size:0.86rem; line-height:1.6; }
+.ce-ev { font-family:monospace; font-size:0.72rem; background:var(--bg-secondary); padding:1px 6px; border-radius:4px; margin:2px 4px 2px 0; display:inline-block; color:var(--text-secondary); }
+.ce-grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:16px; }
+.ce-chart { position:relative; height:260px; }
+.ce-foot { color:var(--text-secondary); font-size:0.76rem; line-height:1.6; margin-top:8px; }
+</style>
+
+{% set ce = data.carbon_energy if data else None %}
+{% if not data %}
+<div class="empty-state"><h2>No Data Available</h2><p>Click "Refresh Data" to collect carbon and energy data.</p></div>
+{% elif not ce %}
+<div class="empty-state"><h2>No carbon data collected yet</h2><p>Click <strong>Refresh Data</strong> to have the Carbon Emissions agent pull live carbon and energy data for this account.</p></div>
+{% elif ce.status != 'ok' %}
+<div class="empty-state"><h2>Carbon Emissions agent unavailable</h2><p>{{ ce.message }}</p></div>
+{% else %}
+{% set d = ce.data %}{% set rep = d.reported %}{% set en = d.energy %}{% set opt = d.optimization %}{% set ag = ce.agent %}
+{% set an = ag.analysis if ag and ag.analysis else None %}
+{% set opt_items = opt['items'] if opt and opt['items'] else [] %}
+{% set ns = namespace(usd=0.0, seen=[]) %}
+{% for i in opt_items %}{% if i.resource_id not in ns.seen and i.monthly_savings_usd is not none %}{% set ns.usd = ns.usd + i.monthly_savings_usd %}{% set ns.seen = ns.seen + [i.resource_id] %}{% endif %}{% endfor %}
+
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Reported emissions ({{ rep.latest_month or 'latest' }})</div>
+<div class="kpi-value">{{ num(rep.latest.lbm if rep.latest else None, '%.3f') }}</div>
+<div class="kpi-sub">kgCO2e location-based &middot; {{ num(rep.latest.mbm if rep.latest else None, '%.3f') }} market-based</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Trailing 12 months</div>
+<div class="kpi-value">{{ num(rep.trailing_12.lbm if rep.trailing_12 else None, '%.2f') }}</div>
+<div class="kpi-sub">kgCO2e LBM {{ rep.trailing_12['from'] if rep.trailing_12 }} to {{ rep.trailing_12.to if rep.trailing_12 }}</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">EC2 energy run-rate (estimate)</div>
+<div class="kpi-value">{{ num(en.totals.monthly_kwh if en.totals else None, '%.2f') }}</div>
+<div class="kpi-sub">kWh/month &middot; {{ num(en.totals.monthly_co2e_kg if en.totals else None, '%.3f') }} kgCO2e/month in {{ en.region }}</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Wasted energy (last {{ en.window_days }} days)</div>
+<div class="kpi-value">{% if en.totals and en.totals.energy_wh %}{{ "%.1f"|format(100 * en.totals.wasted_wh / en.totals.energy_wh) }}%{% else %}&mdash;{% endif %}</div>
+<div class="kpi-sub">{{ num(en.totals.wasted_wh if en.totals else None, '%.1f') }} of {{ num(en.totals.energy_wh if en.totals else None, '%.1f') }} Wh below {{ en.coefficients['energy.cpu_idle_threshold'] if en.coefficients }}% CPU</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Possible cost savings</div>
+<div class="kpi-value">{% if opt_items %}${{ "%.2f"|format(ns.usd) }}{% else %}&mdash;{% endif %}</div>
+<div class="kpi-sub">per month, from {{ ns.seen|length }} Compute Optimizer finding(s)</div>
+</div>
+</div>
+
+<!-- Agent analysis -->
+<div class="ce-agent">
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<h3>{{ ce.agent_name or 'Carbon Emissions' }} agent analysis</h3>
+{% if ag.status == 'success' %}<span class="severity-badge low">Grounded in live data</span>{% elif ag.status == 'partial' %}<span class="severity-badge high">Grounding not confirmed</span>{% else %}<span class="severity-badge critical">Analysis failed</span>{% endif %}
+</div>
+<div class="ce-meta">Amazon Bedrock AgentCore Runtime &middot; model <code>{{ ag.model_id }}</code> &middot; {{ ag.input_tokens }} in / {{ ag.output_tokens }} out tokens &middot; {{ ag.latency_s }}s &middot; {{ ag.attempts }} attempt{{ '' if ag.attempts == 1 else 's' }} &middot; collected {{ d.collected_at }}</div>
+{% if an %}
+<div class="ce-summary">{{ an.summary }}</div>
+{% if an.insights %}<ul class="ce-insights">{% for i in an.insights %}<li>{{ i.text }} {% for e in i.evidence_ids %}<span class="ce-ev">{{ e }}</span>{% endfor %}</li>{% endfor %}</ul>{% endif %}
+{% if ag.validation_problems %}<div class="ce-note">Grounding check could not confirm: {{ ag.validation_problems|join('; ') }}</div>{% endif %}
+{% else %}
+<div class="ce-note bad">{{ ag.message or 'The agent returned no analysis.' }}</div>
+{% endif %}
+</div>
+
+{% if an and an.recommendations %}
+<div class="findings-section">
+<div class="findings-header"><h3>Optimization recommendations</h3></div>
+<table class="findings-table">
+<thead><tr><th>Priority</th><th>Category</th><th>Recommendation</th><th>Why (from the data)</th><th>Savings/mo</th><th>Energy avoided</th><th>CO2e avoided</th><th>Evidence</th></tr></thead>
+<tbody>
+{% for r in an.recommendations %}
+<tr>
+<td><span class="severity-badge {{ 'critical' if r.priority == 'HIGH' else ('high' if r.priority == 'MEDIUM' else 'medium') }}">{{ r.priority }}</span></td>
+<td>{{ r.category }}</td>
+<td><strong>{{ r.title }}</strong><br><span style="color:var(--text-secondary);font-size:0.84rem">{{ r.action }}</span></td>
+<td style="font-size:0.84rem">{{ r.rationale }}</td>
+<td>{% if r.monthly_savings_usd is not none %}<strong>${{ "%.2f"|format(r.monthly_savings_usd) }}</strong>{% else %}<span style="color:var(--text-secondary)">&mdash;</span>{% endif %}</td>
+<td>{{ num(r.monthly_kwh_avoided, '%.3f', ' kWh') }}</td>
+<td>{{ num(r.monthly_co2e_kg_avoided, '%.3f', ' kg') }}</td>
+<td>{% for e in r.evidence_ids %}<span class="ce-ev">{{ e }}</span>{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="ce-foot">Text is written by the agent. Savings, energy and CO2e figures are attached by code from the cited Compute Optimizer evidence, not taken from the model; &mdash; means the cited evidence carries no such figure.</p>
+</div>
+{% endif %}
+
+<!-- Reported emissions -->
+<div class="findings-section" style="margin-top:20px">
+<div class="findings-header"><div style="display:flex;gap:10px;align-items:center"><h3>Reported carbon emissions</h3>{{ st(rep.status) }}</div></div>
+<div class="ce-meta">{{ rep.source }} &middot; model {{ rep.model_version }} &middot; account-wide, monthly, kgCO2e. AWS publishes these with a delay; the latest available month is {{ rep.latest_month }}.</div>
+{% if rep.message %}<div class="ce-note{{ ' bad' if rep.status == 'error' }}">{{ rep.message }}</div>{% endif %}
+{% if rep.status == 'ok' %}
+<div class="ce-grid2">
+<div><div class="ce-chart"><canvas id="ce-monthly"></canvas></div></div>
+<div>
+<table class="findings-table">
+<thead><tr><th>Trailing 12 months ({{ rep.trailing_12['from'] }} to {{ rep.trailing_12.to }})</th><th>Location-based</th><th>Market-based</th></tr></thead>
+<tbody>
+<tr><td>Scope 1</td><td colspan="2">{{ num(rep.trailing_12.scope_1, '%.3f', ' kg') }}</td></tr>
+<tr><td>Scope 2</td><td>{{ num(rep.trailing_12.scope_2_lbm, '%.3f', ' kg') }}</td><td>{{ num(rep.trailing_12.scope_2_mbm, '%.3f', ' kg') }}</td></tr>
+<tr><td>Scope 3</td><td>{{ num(rep.trailing_12.scope_3_lbm, '%.3f', ' kg') }}</td><td>{{ num(rep.trailing_12.scope_3_mbm, '%.3f', ' kg') }}</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>{{ num(rep.trailing_12.lbm, '%.3f', ' kg') }}</strong></td><td><strong>{{ num(rep.trailing_12.mbm, '%.3f', ' kg') }}</strong></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="ce-grid2" style="margin-top:16px">
+<div>
+<table class="findings-table"><thead><tr><th>Service (12 months)</th><th>LBM kgCO2e</th><th>MBM kgCO2e</th></tr></thead><tbody>
+{% for s in rep.by_service %}<tr><td>{{ s.name }}</td><td>{{ "%.3f"|format(s.lbm) }}</td><td>{{ "%.3f"|format(s.mbm) }}</td></tr>{% else %}<tr><td colspan="3">No emissions by service.</td></tr>{% endfor %}
+</tbody></table>
+</div>
+<div>
+<table class="findings-table"><thead><tr><th>Region (12 months)</th><th>LBM kgCO2e</th><th>MBM kgCO2e</th></tr></thead><tbody>
+{% for s in rep.by_region[:10] %}<tr{% if s.name == current_region %} style="background:rgba(79,195,247,0.06)"{% endif %}><td>{{ s.name }}</td><td>{{ "%.3f"|format(s.lbm) }}</td><td>{{ "%.3f"|format(s.mbm) }}</td></tr>{% else %}<tr><td colspan="3">No emissions by region.</td></tr>{% endfor %}
+</tbody></table>
+</div>
+</div>
+{% set monthly = rep.monthly[-12:] %}
+<table class="findings-table" style="margin-top:16px">
+<thead><tr><th>Month</th><th>LBM kgCO2e</th><th>MBM kgCO2e</th><th>Gross usage cost</th><th>gCO2e per USD</th></tr></thead>
+<tbody>
+{% for m in monthly|reverse %}<tr><td>{{ m.month }}</td><td>{{ num(m.lbm, '%.3f') }}</td><td>{{ num(m.mbm, '%.3f') }}</td><td>{% if m.usage_cost_usd is not none %}${{ "%.2f"|format(m.usage_cost_usd) }}{% else %}&mdash;{% endif %}</td><td>{{ num(m.g_co2e_per_usd, '%.2f') }}</td></tr>{% endfor %}
+</tbody>
+</table>
+<p class="ce-foot">Cost is Cost Explorer gross usage (record type Usage, before credits). {% if d.cost.status != 'ok' %}Cost lookup: {{ d.cost.message }}{% endif %}</p>
+{% endif %}
+</div>
+
+<!-- Energy model -->
+<div class="findings-section" style="margin-top:20px">
+<div class="findings-header"><div style="display:flex;gap:10px;align-items:center"><h3>EC2 energy and carbon estimate (Dynatrace carbon.measurement model)</h3>{{ st(en.status) }}</div></div>
+<div class="ce-meta">Region {{ en.region }} &middot; last {{ en.window_days }} days of hourly CloudWatch CPU &middot; carbon.intensity {{ en['carbon.intensity'] }} gCO2e/kWh ({{ en['carbon.intensity.origin'] }}) &middot; energy.pue {{ en.coefficients['energy.pue'] if en.coefficients }} ({{ en.coefficients['energy.pue.origin'] if en.coefficients }}) &middot; energy.cpu_idle_threshold {{ en.coefficients['energy.cpu_idle_threshold'] if en.coefficients }}%</div>
+{% if en.message %}<div class="ce-note{{ ' bad' if en.status == 'error' }}">{{ en.message }}</div>{% endif %}
+{% if en.hosts %}
+<table class="findings-table">
+<thead><tr><th>Host</th><th>Type</th><th>State</th><th>CPU avg / max</th><th>CPU Wh</th><th>Memory Wh</th><th>Overhead Wh</th><th>Total Wh</th><th>Wasted Wh</th><th>carbon.emissions</th><th>Monthly run-rate</th></tr></thead>
+<tbody>
+{% for h in en.hosts %}
+<tr>
+<td><span class="resource-tag">{{ h.host }}</span>{% if h.note %}<br><span style="color:var(--text-secondary);font-size:0.76rem">{{ h.note }}</span>{% endif %}</td>
+<td>{{ h.instance_type }} <span style="color:var(--text-secondary);font-size:0.76rem">{{ h.vcpus }} vCPU, {{ h.memory_gb }} GB, {{ h.arch }}</span></td>
+<td>{{ h.state }}</td>
+<td>{{ num(h.cpu_avg_pct, '%.1f', '%') }} / {{ num(h.cpu_max_pct, '%.1f', '%') }}</td>
+<td>{{ num(h['energy.measurement.cpu'], '%.1f') }}</td>
+<td>{{ num(h['energy.measurement.memory'], '%.1f') }}</td>
+<td>{{ num(h['energy.measurement.infrastructure_overhead'], '%.1f') }}</td>
+<td><strong>{{ num(h['energy.measurement.total'], '%.1f') }}</strong></td>
+<td>{{ num(h['energy.measurement.total_wasted'], '%.1f') }}{% if h.wasted_share_pct is defined and h.wasted_share_pct is not none %} <span style="color:var(--text-secondary);font-size:0.76rem">({{ h.wasted_share_pct }}%)</span>{% endif %}</td>
+<td>{{ num(h['carbon.emissions'], '%.2f', ' g') }}</td>
+<td>{{ num(h.monthly_kwh, '%.3f', ' kWh') }}<br><span style="color:var(--text-secondary);font-size:0.76rem">{{ num(h.monthly_co2e_kg, '%.3f', ' kgCO2e') }}</span></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="ce-foot">This is an estimate, not AWS-reported data. Energy per hour = vCPUs &times; (min + (max &minus; min) &times; CPU%) watts + memory GB &times; {{ en.coefficients.memory_kwh_per_gb_hour if en.coefficients }} kWh/GB-h, &times; PUE. Hours under the idle threshold count as wasted energy. I/O and network energy are not measured (energy.measurement.missing_metrics). Monthly run-rate is shown only for running instances. Coefficients: {{ en.coefficients.source if en.coefficients }}; grid factors: {{ en.coefficients.grid_source if en.coefficients }}.</p>
+{% endif %}
+</div>
+
+<!-- Optimization evidence -->
+<div class="findings-section" style="margin-top:20px">
+<div class="findings-header"><div style="display:flex;gap:10px;align-items:center"><h3>Optimization evidence (AWS Compute Optimizer)</h3>{{ st(opt.status) }}</div></div>
+<div class="ce-meta">Rightsizing, Graviton and idle findings for {{ en.region }}, with the energy and CO2e difference from the model above.</div>
+{% if opt.message %}<div class="ce-note{{ ' bad' if opt.status == 'error' }}">{{ opt.message }}</div>{% endif %}
+{% if opt.warnings %}<div class="ce-note bad">{{ opt.warnings|join('; ') }}</div>{% endif %}
+{% if opt_items %}
+<table class="findings-table">
+<thead><tr><th>Evidence id</th><th>Kind</th><th>Resource</th><th>Finding</th><th>Current &rarr; target</th><th>Savings/mo</th><th>kWh/mo avoided</th><th>kgCO2e/mo avoided</th></tr></thead>
+<tbody>
+{% for i in opt_items %}
+<tr>
+<td><span class="ce-ev">{{ i.id }}</span></td><td>{{ i.kind }}</td>
+<td><span class="resource-tag">{{ i.resource }}</span>{% if i.resource_type %} <span style="color:var(--text-secondary);font-size:0.76rem">{{ i.resource_type }}</span>{% endif %}</td>
+<td>{{ i.finding }}{% if i.description %}<br><span style="color:var(--text-secondary);font-size:0.76rem">{{ i.description }}</span>{% endif %}</td>
+<td>{% if i.current %}{{ i.current }} &rarr; {{ i.target }}{% else %}&mdash;{% endif %}</td>
+<td>{% if i.monthly_savings_usd is not none %}<strong>${{ "%.2f"|format(i.monthly_savings_usd) }}</strong>{% else %}&mdash;{% endif %}</td>
+<td>{{ num(i.monthly_kwh_avoided, '%.3f') }}</td>
+<td>{{ num(i.monthly_co2e_kg_avoided, '%.3f') }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+</div>
+
+{% if rep.status == 'ok' %}
+<script>
+(function () {
+  var rows = {{ rep.monthly[-12:]|tojson }};
+  var el = document.getElementById('ce-monthly');
+  if (!el || typeof Chart === 'undefined') return;
+  new Chart(el, {
+    type: 'bar',
+    data: { labels: rows.map(function (r) { return r.month; }),
+      datasets: [
+        { label: 'Location-based kgCO2e', data: rows.map(function (r) { return r.lbm; }), backgroundColor: 'rgba(79,195,247,0.7)' },
+        { label: 'Market-based kgCO2e', data: rows.map(function (r) { return r.mbm; }), backgroundColor: 'rgba(102,187,106,0.7)' } ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#9aa0a6' } } },
+      scales: { x: { ticks: { color: '#9aa0a6' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { ticks: { color: '#9aa0a6' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'kgCO2e', color: '#9aa0a6' } } } }
+  });
+})();
+</script>
+{% endif %}
+{% endif %}

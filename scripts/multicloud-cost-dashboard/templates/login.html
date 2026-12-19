@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in - Multi-Cloud Cost Optimization</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.auth-wrap { min-height: calc(100vh - 80px); display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
+.auth-card { width: 100%; max-width: 420px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 32px; }
+.auth-card h2 { font-size: 1.4rem; margin-bottom: 8px; }
+.auth-card .hint { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; margin: 8px 0 16px; }
+.auth-card label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin: 14px 0 6px; }
+.auth-card input { width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-primary); font-size: 0.95rem; }
+.auth-card input:focus { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.auth-card .primary { width: 100%; margin-top: 20px; padding: 11px; font-size: 0.95rem; }
+.auth-card .link { background: none; border: none; color: var(--accent-blue); cursor: pointer; font-size: 0.85rem; padding: 0; margin-right: 16px; text-decoration: underline; }
+#msg { min-height: 1.2em; margin-top: 14px; font-size: 0.85rem; }
+#msg.error { color: var(--accent-red); }
+#msg.info { color: var(--accent-green); }
+.auth-brand { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 20px 32px; }
+.auth-brand span { font-size: 1.5rem; font-weight: 700; color: var(--accent-blue); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header class="auth-brand"><span>Multi-Cloud Cost Optimization</span></header>
+<main class="auth-wrap">
+  <div class="auth-card" id="card" aria-live="polite"></div>
+</main>
+<script id="auth-config" type="application/json">{{ {'region': cognito_region, 'clientId': client_id, 'next': next_url}|tojson }}</script>
+<script src="/static/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+<!-- AI Token Optimization sub-tab -->
+<p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:8px">
+End-to-end visibility, allocation, governance, and optimization of AI token consumption and spend across
+the organization &mdash; maximizing value from Anthropic and AWS AI investments.
+</p>
+<p style="color:var(--accent-yellow);font-size:0.78rem;margin-bottom:20px;padding:10px 12px;background:rgba(255,213,79,0.08);border:1px solid rgba(255,213,79,0.25);border-radius:8px">
+<strong>Note:</strong> The figures below are illustrative sample data for demonstration. The 20&ndash;40%
+optimization range is an illustrative target; actual savings are to be validated during a live assessment.
+</p>
+
+<!-- 1. Complete transparency into AI consumption and spend -->
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Total Tokens (MTD)</div>
+<div class="kpi-value">1.84B</div>
+<div class="kpi-sub">Input 1.31B / Output 0.53B</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">AI Spend (MTD)</div>
+<div class="kpi-value">$48,720</div>
+<div class="kpi-sub">Across all business units</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Blended $ / 1K tokens</div>
+<div class="kpi-value">$0.0265</div>
+<div class="kpi-sub">Weighted across models</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Optimization Opportunity</div>
+<div class="kpi-value" style="color:var(--accent-green)">20-40%</div>
+<div class="kpi-sub">~$9.7K-$19.5K / mo (illustrative)</div>
+</div>
+</div>
+
+<!-- Transparency: consumption trend + breakdown -->
+<div class="findings-section">
+<div class="findings-header"><h3>1. Complete Transparency: Token Consumption &amp; Spend</h3></div>
+<div class="charts-grid">
+<div class="chart-card">
+<h3>Monthly Token Consumption (Billions)</h3>
+<div class="chart-container"><canvas id="tokTrendChart"></canvas></div>
+</div>
+<div class="chart-card">
+<h3>Spend by Model</h3>
+<div class="chart-container"><canvas id="tokModelChart"></canvas></div>
+</div>
+</div>
+<table class="findings-table" style="margin-top:16px">
+<thead><tr><th>Model</th><th>Input Tokens</th><th>Output Tokens</th><th>Spend (MTD)</th><th>Share</th></tr></thead>
+<tbody>
+<tr><td><strong>Claude 3.5 Sonnet</strong></td><td>620M</td><td>210M</td><td>$28,140</td><td>57.8%</td></tr>
+<tr><td><strong>Claude 3 Haiku</strong></td><td>410M</td><td>190M</td><td>$8,320</td><td>17.1%</td></tr>
+<tr><td><strong>Amazon Nova Pro</strong></td><td>180M</td><td>85M</td><td>$6,940</td><td>14.2%</td></tr>
+<tr><td><strong>Titan Text Lite</strong></td><td>100M</td><td>45M</td><td>$3,120</td><td>6.4%</td></tr>
+<tr><td><strong>Claude 3 Opus</strong></td><td>40M</td><td>18M</td><td>$2,200</td><td>4.5%</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- 2. Allocate AI costs accurately across business units -->
+<div class="findings-section">
+<div class="findings-header"><h3>2. Cost Allocation Across Business Units</h3></div>
+<table class="findings-table">
+<thead><tr><th>Business Unit</th><th>Primary Use Case</th><th>Tokens (MTD)</th><th>Spend (MTD)</th><th>% of Spend</th><th>Tag Coverage</th></tr></thead>
+<tbody>
+<tr><td><strong>Customer Support</strong></td><td>Chatbot &amp; ticket triage</td><td>560M</td><td>$14,180</td><td>29.1%</td><td><span class="severity-badge low">98%</span></td></tr>
+<tr><td><strong>Engineering</strong></td><td>Code assist &amp; agents</td><td>430M</td><td>$12,940</td><td>26.6%</td><td><span class="severity-badge low">95%</span></td></tr>
+<tr><td><strong>Marketing</strong></td><td>Content generation</td><td>320M</td><td>$8,610</td><td>17.7%</td><td><span class="severity-badge medium">82%</span></td></tr>
+<tr><td><strong>Data &amp; Analytics</strong></td><td>RAG &amp; summarization</td><td>280M</td><td>$7,450</td><td>15.3%</td><td><span class="severity-badge low">91%</span></td></tr>
+<tr><td><strong>Sales</strong></td><td>Email drafting &amp; CRM</td><td>150M</td><td>$3,890</td><td>8.0%</td><td><span class="severity-badge high">64%</span></td></tr>
+<tr><td><strong>Unallocated</strong></td><td>Missing CostCenter tag</td><td>100M</td><td>$1,650</td><td>3.4%</td><td><span class="severity-badge critical">0%</span></td></tr>
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Allocation is driven by <code>CostCenter</code> / <code>BusinessUnit</code> tags and Bedrock invocation logs.
+Reducing the 3.4% unallocated spend is the fastest path to full chargeback accuracy.
+</p>
+</div>
+
+<!-- 3. Link AI investments directly to business outcomes -->
+<div class="findings-section">
+<div class="findings-header"><h3>3. Linking AI Investment to Business Outcomes</h3></div>
+<table class="findings-table">
+<thead><tr><th>Business Unit</th><th>AI Spend (MTD)</th><th>Business Outcome</th><th>Measured Value</th><th>ROI</th></tr></thead>
+<tbody>
+<tr><td>Customer Support</td><td>$14,180</td><td>Deflected 12,400 tickets</td><td>$62,000 saved agent time</td><td><span class="severity-badge low">4.4x</span></td></tr>
+<tr><td>Engineering</td><td>$12,940</td><td>+18% PR throughput</td><td>~310 dev-hours / mo</td><td><span class="severity-badge low">3.6x</span></td></tr>
+<tr><td>Marketing</td><td>$8,610</td><td>3.2x content output</td><td>$21,000 agency avoidance</td><td><span class="severity-badge low">2.4x</span></td></tr>
+<tr><td>Data &amp; Analytics</td><td>$7,450</td><td>Self-serve insights</td><td>$15,500 analyst time</td><td><span class="severity-badge medium">2.1x</span></td></tr>
+<tr><td>Sales</td><td>$3,890</td><td>+9% reply rate</td><td>$28,000 pipeline lift</td><td><span class="severity-badge low">7.2x</span></td></tr>
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Blended program ROI: <strong style="color:var(--accent-green)">~3.8x</strong> on AI investment (illustrative).
+</p>
+</div>
+
+<!-- 4. Governance and accountability -->
+<div class="findings-section">
+<div class="findings-header"><h3>4. Governance &amp; Accountability for AI Usage</h3></div>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Tag Compliance</span><span class="card-score" style="color:var(--accent-green)">88%</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Of AI spend mapped to an owner &amp; cost center. Target: 100%.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Budget Owners Assigned</span><span class="card-score" style="color:var(--accent-blue)">5 / 6</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Each business unit has a named AI budget owner (Sales pending).</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Model Access Policy</span><span class="card-score" style="color:var(--accent-green)">Enforced</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">IAM/SCP restricts which Bedrock models each BU may invoke.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Invocation Logging</span><span class="card-score" style="color:var(--accent-green)">On</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">All model calls logged with token counts for attribution.</p>
+</div>
+</div>
+<table class="findings-table" style="margin-top:16px">
+<thead><tr><th>Control</th><th>Type</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Per-BU monthly token budgets with 50/80/100% alerts</td><td>Detective</td><td><span class="severity-badge low">Active</span></td></tr>
+<tr><td>Required CostCenter + Owner tags on all AI resources</td><td>Preventive</td><td><span class="severity-badge low">Active</span></td></tr>
+<tr><td>Approved-model allow-list per business unit</td><td>Preventive</td><td><span class="severity-badge low">Active</span></td></tr>
+<tr><td>Max output-token caps on high-volume endpoints</td><td>Preventive</td><td><span class="severity-badge medium">Partial</span></td></tr>
+<tr><td>Anomaly detection on token spend spikes</td><td>Detective</td><td><span class="severity-badge low">Active</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- 5. 20-40% optimization opportunities -->
+<div class="findings-section">
+<div class="findings-header"><h3>5. Optimization Opportunities (20&ndash;40% Target)</h3></div>
+<table class="findings-table">
+<thead><tr><th>Lever</th><th>Tactic</th><th>Est. Token Reduction</th><th>Est. Monthly Savings</th><th>Effort</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="severity-badge critical">Prompt</span></td>
+<td>Trim verbose system prompts; remove redundant context; enable prompt caching</td>
+<td>8-15%</td><td>$3,900-$7,300</td><td><span class="severity-badge low">LOW</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Model</span></td>
+<td>Route simple tasks to Haiku/Titan; reserve Sonnet/Opus for complex work</td>
+<td>10-18%</td><td>$4,900-$8,800</td><td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge high">Retrieval</span></td>
+<td>Tighten RAG chunking &amp; top-k; dedupe retrieved context; rerank before sending</td>
+<td>5-9%</td><td>$2,400-$4,400</td><td><span class="severity-badge medium">MED</span></td>
+</tr>
+<tr>
+<td><span class="severity-badge medium">Workflow</span></td>
+<td>Cache repeated calls; batch offline jobs; short-circuit low-confidence chains</td>
+<td>4-8%</td><td>$1,900-$3,900</td><td><span class="severity-badge medium">MED</span></td>
+</tr>
+</tbody>
+<tfoot>
+<tr style="border-top:2px solid var(--border)">
+<td colspan="2"><strong>Combined opportunity</strong></td>
+<td><strong style="color:var(--accent-green)">20-40%</strong></td>
+<td><strong style="color:var(--accent-green)">$9,700-$19,500 / mo</strong></td>
+<td>&mdash;</td>
+</tr>
+</tfoot>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Ranges are illustrative. Actual savings depend on workload mix and are to be validated during assessment.
+</p>
+</div>
+
+<!-- 6. Forecasting and budgeting -->
+<div class="findings-section">
+<div class="findings-header"><h3>6. Forecasting &amp; Budgeting for Future AI Adoption</h3></div>
+<div class="chart-card" style="border:none;padding:0;margin-bottom:16px">
+<div class="chart-container" style="height:220px"><canvas id="tokForecastChart"></canvas></div>
+</div>
+<table class="findings-table">
+<thead><tr><th>Quarter</th><th>Projected Tokens</th><th>Baseline Spend</th><th>Optimized Spend (30%)</th><th>Budget Status</th></tr></thead>
+<tbody>
+<tr><td>Q3 2026 (actual)</td><td>5.4B</td><td>$146,000</td><td>&mdash;</td><td><span class="severity-badge low">On track</span></td></tr>
+<tr><td>Q4 2026</td><td>6.9B</td><td>$187,000</td><td>$131,000</td><td><span class="severity-badge medium">Watch</span></td></tr>
+<tr><td>Q1 2027</td><td>8.6B</td><td>$233,000</td><td>$163,000</td><td><span class="severity-badge medium">Watch</span></td></tr>
+<tr><td>Q2 2027</td><td>10.8B</td><td>$292,000</td><td>$204,000</td><td><span class="severity-badge high">Plan</span></td></tr>
+</tbody>
+</table>
+<p style="color:var(--text-secondary);font-size:0.78rem;margin-top:10px">
+Forecast assumes ~25% QoQ adoption growth. Applying the optimization program keeps projected annual spend
+roughly <strong style="color:var(--accent-green)">$250K lower</strong> across the next four quarters (illustrative).
+</p>
+</div>
+
+<!-- 7. Maximize value from Anthropic and AWS AI investments -->
+<div class="findings-section">
+<div class="findings-header"><h3>7. Maximizing Anthropic &amp; AWS AI Value</h3></div>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Right Claude Tier per Task</span><span class="card-score" style="color:var(--accent-green)">Do</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Match Haiku / Sonnet / Opus to task complexity so premium tokens go only where they add value.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Prompt Caching (Bedrock)</span><span class="card-score" style="color:var(--accent-blue)">Enable</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Cache stable system context and knowledge-base prefixes to cut repeated input-token cost.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Batch &amp; Provisioned Throughput</span><span class="card-score" style="color:var(--accent-blue)">Scale</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Use Batch Inference for offline jobs and Provisioned Throughput for sustained high-volume Claude usage.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Commit for Discounts</span><span class="card-score" style="color:var(--accent-green)">Commit</span></div>
+<p style="color:#9aa0a6;font-size:0.83rem;margin-top:8px">Align steady AI compute with SageMaker Savings Plans and volume commitments where usage is predictable.</p>
+</div>
+</div>
+<table class="findings-table" style="margin-top:16px">
+<thead><tr><th>Value Lever</th><th>Current</th><th>Target</th><th>Value Unlocked</th></tr></thead>
+<tbody>
+<tr><td>Premium-model token share (Sonnet+Opus)</td><td>62%</td><td>45%</td><td>Lower blended cost/token</td></tr>
+<tr><td>Prompt-cache hit rate</td><td>21%</td><td>60%</td><td>~$5.2K/mo input-token savings</td></tr>
+<tr><td>Batchable workload on Batch Inference</td><td>8%</td><td>35%</td><td>~50% cost on those jobs</td></tr>
+<tr><td>Tagged/attributed AI spend</td><td>88%</td><td>100%</td><td>Full chargeback &amp; accountability</td></tr>
+</tbody>
+</table>
+</div>
+
+<script>
+(function(){
+  function mk(id, cfg){ var el=document.getElementById(id); if(el){ new Chart(el, cfg); } }
+  var axis = {
+    y: { ticks: { color: '#9aa0a6' }, grid: { color: 'rgba(45,58,74,0.5)' } },
+    x: { ticks: { color: '#9aa0a6' }, grid: { display: false } }
+  };
+
+  mk('tokTrendChart', {
+    type: 'line',
+    data: {
+      labels: ['Apr','May','Jun','Jul','Aug','Sep'],
+      datasets: [{
+        label: 'Tokens (B)', data: [1.05,1.22,1.38,1.51,1.67,1.84],
+        borderColor: 'rgba(79,195,247,1)', backgroundColor: 'rgba(79,195,247,0.15)',
+        fill: true, tension: 0.3
+      }]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#e6edf3'}}}, scales: axis }
+  });
+
+  mk('tokModelChart', {
+    type: 'doughnut',
+    data: {
+      labels: ['Claude 3.5 Sonnet','Claude 3 Haiku','Nova Pro','Titan Lite','Claude 3 Opus'],
+      datasets: [{
+        data: [28140,8320,6940,3120,2200],
+        backgroundColor: ['#4fc3f7','#66bb6a','#ffd54f','#ff8a65','#ba68c8']
+      }]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{color:'#e6edf3',font:{size:10}}}} }
+  });
+
+  mk('tokForecastChart', {
+    type: 'bar',
+    data: {
+      labels: ['Q3 2026','Q4 2026','Q1 2027','Q2 2027'],
+      datasets: [
+        { label:'Baseline Spend ($K)', data:[146,187,233,292], backgroundColor:'rgba(239,83,80,0.6)' },
+        { label:'Optimized Spend ($K)', data:[146,131,163,204], backgroundColor:'rgba(102,187,106,0.7)' }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#e6edf3'}}}, scales: axis }
+  });
+})();
+</script>

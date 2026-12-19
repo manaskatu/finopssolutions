@@ -1,0 +1,347 @@
+<!-- Container Cost Optimization Tab (based on the OpenCost Specification) -->
+<div style="margin-bottom:24px">
+<h2 style="color:#4fc3f7;margin-bottom:8px">Container Cost Optimization</h2>
+<p style="color:#9aa0a6;font-size:0.9rem;line-height:1.6;max-width:1000px">
+A vendor-neutral methodology for measuring and allocating infrastructure and container costs in
+Kubernetes environments, based on the <strong>OpenCost Specification</strong>. Kubernetes runs transient,
+containerized workloads that consume variable amounts of shared cluster resources. This tab specifies how
+to accurately measure and allocate the cost of a cluster to the tenants that consume it.
+</p>
+</div>
+
+<!-- ============================== a) TOTAL CLUSTER COSTS ============================== -->
+<div class="findings-section">
+<div class="findings-header"><h3>a) Total Cluster Costs &mdash; Calculation Details</h3></div>
+<p style="color:#9aa0a6;font-size:0.86rem;line-height:1.6;margin-bottom:16px">
+<strong style="color:#e6edf3">Total Cluster Costs</strong> represent all costs required to operate a Kubernetes cluster.
+They break down into <em>Cluster Asset Costs</em> (directly observable entities: nodes, persistent volumes,
+attached disks, load balancers, and network ingress/egress) and <em>Cluster Overhead Costs</em>
+(the overhead to operate all assets, e.g. cluster management fees). From a financial-accounting view, Asset
+Costs are equivalent to Cost of Goods Sold, while Overhead Costs are equivalent to SG&amp;A (indirect costs).
+</p>
+
+<!-- Formula 1 -->
+<div class="cli-block" style="margin-bottom:12px">
+<div class="cli-label">Definition 1 &mdash; Assets + Overhead</div>
+<pre><code>Total Cluster Costs = Cluster Asset Costs + Cluster Overhead Costs</code></pre>
+</div>
+
+<!-- Formula 2 -->
+<div class="cli-block" style="margin-bottom:12px">
+<div class="cli-label">Definition 2 &mdash; Expanded by Allocation / Usage / Overhead</div>
+<pre><code>Total Cluster Costs = Resource Allocation Costs (for all assets)
+                    + Resource Usage Costs      (for all assets)
+                    + Cluster Overhead Costs    (for cluster)</code></pre>
+</div>
+
+<!-- Formula 3 -->
+<div class="cli-block">
+<div class="cli-label">Definition 3 &mdash; Distributed to tenants (Workload + Idle + Overhead)</div>
+<pre><code>Total Cluster Costs = Workload Costs + Cluster Idle Costs + Cluster Overhead Costs</code></pre>
+</div>
+<p style="color:#9aa0a6;font-size:0.82rem;line-height:1.6;margin-top:12px">
+Once calculated, Asset Costs are distributed to the tenants that consume them, where
+<strong style="color:#e6edf3">Workload Costs + Idle Costs = Asset Costs</strong>. Workload costs are directly
+attributable to a set of Kubernetes workloads (container, pod, deployment, etc.); Cluster Idle Costs are the
+portion of Resource Allocation Costs not allocated to any workload.
+</p>
+</div>
+
+<!-- Charts showing the relationships -->
+<div class="charts-grid">
+<div class="chart-card">
+<h3>Total Cluster Cost Composition (Assets + Overhead)</h3>
+<div class="chart-container"><canvas id="ccoTotalComposition"></canvas></div>
+</div>
+<div class="chart-card">
+<h3>Cost Distribution to Tenants (Workload + Idle + Overhead)</h3>
+<div class="chart-container"><canvas id="ccoTenantDistribution"></canvas></div>
+</div>
+</div>
+<div class="charts-grid">
+<div class="chart-card" style="grid-column:1 / -1">
+<h3>Cost Waterfall &mdash; From Total Cluster Cost to Allocated Workload Cost</h3>
+<div class="chart-container"><canvas id="ccoWaterfall"></canvas></div>
+</div>
+</div>
+
+<!-- ============================== b) CLUSTER ASSET COSTS ============================== -->
+<div class="findings-section">
+<div class="findings-header"><h3>b) Cluster Asset Costs &mdash; In Detail</h3></div>
+<p style="color:#9aa0a6;font-size:0.86rem;line-height:1.6;margin-bottom:16px">
+Cluster Assets are observable entities within a cluster that directly incur costs. Asset Costs consist of
+<strong style="color:#e6edf3">Resource Allocation Costs</strong> (accumulate based on time provisioned,
+irrespective of usage &mdash; e.g. CPU hourly rate) and <strong style="color:#e6edf3">Resource Usage Costs</strong>
+(accumulate per unit consumed &mdash; e.g. cost per byte egressed). An individual asset's cost is the sum of
+its components, e.g. a Node's cost = CPU cost + GPU cost + RAM cost + Node Network cost. Every conforming asset
+MUST include at least one cost component with Amount, Unit, and Rate attributes and a TotalCost value.
+</p>
+
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Resource Allocation Costs</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Amount &times; Duration &times; HourlyRate</p>
+<p style="color:#9aa0a6;font-size:0.78rem;margin-top:6px">Attributes: Amount (e.g. 2 CPU cores), Duration (hrs), Unit (CPU cores), HourlyRate ($/unit-hr), TotalCost.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Resource Usage Costs</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Amount &times; UnitRate</p>
+<p style="color:#9aa0a6;font-size:0.78rem;margin-top:6px">Attributes: Amount (e.g. 1GB egress), Unit (GB), UnitRate ($/unit), TotalCost.</p>
+</div>
+</div>
+
+<h4 style="color:#e6edf3;font-size:0.9rem;margin:16px 0 10px">Asset Cost Inputs by Type (example billing models over a 24-hour window)</h4>
+<table class="findings-table">
+<thead><tr><th>Asset</th><th>Cost Type</th><th>Formula / Inputs</th></tr></thead>
+<tbody>
+<tr><td rowspan="2"><strong>Node &mdash; CPU</strong></td><td><span class="resource-tag">Allocation</span></td>
+<td><span class="resource-tag">total = cores &times; duration &times; price</span> &nbsp; cores = avg_over_time(cpu) by (node); duration = end&minus;start [hrs]; price [$/core-hr]</td></tr>
+<tr style="display:none"><td></td><td></td></tr>
+<tr><td><strong>Node &mdash; RAM</strong></td><td><span class="resource-tag">Allocation</span></td>
+<td><span class="resource-tag">total = ram_bytes &times; duration &times; price</span> &nbsp; ram = avg_over_time(GB) by (node); price [$/GB-hr]</td></tr>
+<tr><td><strong>Persistent Volumes</strong></td><td><span class="resource-tag">Allocation</span></td>
+<td>DiskSize = avg_over_time(GB) by (pv); price [$/GB-hr] &mdash; function of disk class, IOPS, backup size</td></tr>
+<tr><td><strong>Attached Disks</strong></td><td><span class="resource-tag">Allocation</span></td>
+<td>DiskSize = avg_over_time(GB) by (pv); price [$/GB-hr] &mdash; ephemeral storage used per pod on node</td></tr>
+<tr><td><strong>Load Balancer &mdash; Usage</strong></td><td><span class="resource-tag">Usage</span></td>
+<td>amount = bytes ingressed; price = $ per byte ingressed</td></tr>
+<tr><td><strong>Load Balancer &mdash; Allocation</strong></td><td><span class="resource-tag">Allocation</span></td>
+<td>rules = # of forwarding rules defined; price = average $ per forwarding rule</td></tr>
+</tbody>
+</table>
+
+<h4 style="color:#e6edf3;font-size:0.9rem;margin:20px 0 10px">Resource Measurement Reference</h4>
+<table class="findings-table">
+<thead><tr><th>Resource Type</th><th>Measurement</th></tr></thead>
+<tbody>
+<tr><td><strong>CPU</strong></td><td>The greater of requested and used CPU resources measured in cores or millicores.</td></tr>
+<tr><td><strong>Memory</strong></td><td>The greater of requested resources and memory in use measured in bytes or gigabytes.</td></tr>
+<tr><td><strong>GPU</strong></td><td>The greater of requested resources and used resources measured in cores.</td></tr>
+<tr><td><strong>Storage Volume</strong></td><td>The storage capacity of Persistent Volume Claim (PVC) requests measured in bytes or gigabytes. Attached at the Kubernetes pod level.</td></tr>
+<tr><td><strong>Network</strong></td><td>Amount of ingress or egress across zones, regions, or the wide internet measured in bytes or gigabytes (can vary by provider).</td></tr>
+<tr><td><strong>Load Balancer</strong></td><td>The number of load balancers used plus the volume of connections and bytes (can vary by provider).</td></tr>
+</tbody>
+</table>
+
+<h4 style="color:#e6edf3;font-size:0.9rem;margin:20px 0 10px">Overhead Costs</h4>
+<div class="categories-grid">
+<div class="category-card">
+<div class="card-header"><span class="card-title">Cluster Management Fees</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Provider fees typically charged on an hourly basis.</p>
+</div>
+<div class="category-card">
+<div class="card-header"><span class="card-title">Operator Fees</span></div>
+<p style="color:#9aa0a6;font-size:0.82rem;margin-top:6px">Potential DevOps team costs allocated to cluster operations.</p>
+</div>
+</div>
+</div>
+
+<!-- ============================== c) WORKLOAD COSTS ============================== -->
+<div class="findings-section">
+<div class="findings-header"><h3>c) Workload Costs &mdash; In Detail</h3></div>
+<p style="color:#9aa0a6;font-size:0.86rem;line-height:1.6;margin-bottom:16px">
+Workloads are entities to which Asset Costs are committed. Some resources have only Usage Costs; others carry
+Allocation Costs independent of actual usage. When assets have Resource Allocation Costs (e.g. CPU or GPU),
+Workload Costs are understood as <strong style="color:#e6edf3">max(request, usage)</strong> &mdash; this assigns
+costs directly reserved or allocated by kube-scheduler. Workload Costs should be calculated at the lowest level
+possible (the container level) and then aggregated by any dimension.
+</p>
+
+<div class="cli-block" style="margin-bottom:16px">
+<div class="cli-label">Workload Cost formula (per resource with allocation cost)</div>
+<pre><code>Workload Cost = max(request, usage)   [computed at container level, then aggregated]</code></pre>
+</div>
+
+<h4 style="color:#e6edf3;font-size:0.9rem;margin:8px 0 10px">Supported Workload Cost Aggregations</h4>
+<div class="arch-services">
+<div class="arch-service">container</div>
+<div class="arch-service">pod</div>
+<div class="arch-service">deployment</div>
+<div class="arch-service">statefulset</div>
+<div class="arch-service">job</div>
+<div class="arch-service">controller name</div>
+<div class="arch-service">controller kind</div>
+<div class="arch-service">label</div>
+<div class="arch-service">annotation</div>
+<div class="arch-service">namespace</div>
+<div class="arch-service">cluster</div>
+</div>
+</div>
+
+<!-- ============================== d) SHARED COSTS ============================== -->
+<div class="findings-section">
+<div class="findings-header"><h3>d) Shared Costs &mdash; In Detail</h3></div>
+<p style="color:#9aa0a6;font-size:0.86rem;line-height:1.6;margin-bottom:16px">
+Shared Workload Costs, Cluster Idle Costs, and Overhead Costs are common costs that organizations can optionally
+distribute amongst tenants. A common example is system workload costs (e.g. <span class="resource-tag">kube-system</span>
+pods) that benefit all tenants. A full implementation should support various methods of distributing shared costs.
+</p>
+<h4 style="color:#e6edf3;font-size:0.9rem;margin:8px 0 10px">Common Distribution Methods</h4>
+<table class="findings-table">
+<thead><tr><th>Method</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><strong>Uniformly</strong></td><td>Distributed evenly across all other tenants.</td></tr>
+<tr><td><strong>Proportional</strong></td><td>Proportionate to a tenant's consumption of Cluster Asset costs.</td></tr>
+<tr><td><strong>Custom Metric</strong></td><td>Based on a custom metric, e.g. bytes of network egress.</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================== e) IDLE COSTS ============================== -->
+<div class="findings-section">
+<div class="findings-header"><h3>e) Idle Costs &mdash; In Detail</h3></div>
+<p style="color:#9aa0a6;font-size:0.86rem;line-height:1.6;margin-bottom:16px">
+Idle Costs can be calculated at both the Asset/Resource level and the Workload level.
+<strong style="color:#e6edf3">Asset Idle Costs</strong> represent the cost-weighted difference between Cluster
+Asset Costs and the costs of resources actually allocated or consumed.
+<strong style="color:#e6edf3">Workload Idle Costs</strong> are a cost-weighted measurement of requested resources
+that go unused, and can be computed on any grouping of workloads (containers, pods, labels, annotations,
+namespaces, etc.).
+</p>
+<div class="cli-block" style="margin-bottom:12px">
+<div class="cli-label">Cluster Idle Cost</div>
+<pre><code>Cluster Idle Cost = ( Cluster Asset Costs - Workload Costs )</code></pre>
+</div>
+<div class="cli-block">
+<div class="cli-label">Cluster Idle Percentage</div>
+<pre><code>Cluster Idle % = Idle Cost / Resource Allocation Costs</code></pre>
+</div>
+<p style="color:#9aa0a6;font-size:0.82rem;line-height:1.6;margin-top:12px">
+Asset Idle Cost can be calculated by individual assets, groups of assets, cluster(s), and by individual
+resources (e.g. CPU). Resources strictly billed on usage can be viewed as 100% efficient and
+<em>should not</em> be included when measuring the idle percentage of a cluster (a usage-billed resource never
+"sits idle").
+</p>
+</div>
+
+<!-- Idle charts -->
+<div class="charts-grid">
+<div class="chart-card">
+<h3>Asset Cost: Allocated vs Idle</h3>
+<div class="chart-container"><canvas id="ccoIdleSplit"></canvas></div>
+</div>
+<div class="chart-card">
+<h3>Idle % by Resource (illustrative)</h3>
+<div class="chart-container"><canvas id="ccoIdleByResource"></canvas></div>
+</div>
+</div>
+
+<!-- ============================== f) POD STATES ============================== -->
+<div class="findings-section">
+<div class="findings-header"><h3>f) Pod States</h3></div>
+<p style="color:#9aa0a6;font-size:0.86rem;line-height:1.6;margin-bottom:16px">
+The state of a pod affects the ability to assign costs and whether a resource is considered allocated.
+The OpenCost model does <strong style="color:#e6edf3">not</strong> account for resources allocated to pods in
+<span class="resource-tag">ImagePullBackOff</span>.
+</p>
+<table class="findings-table">
+<thead><tr><th>State</th><th>Cost Allocation</th><th>Status</th></tr></thead>
+<tbody>
+<tr>
+<td><span class="resource-tag">Running</span></td>
+<td>Max(Usage, request)</td>
+<td><span class="resource-tag">Implemented</span></td>
+</tr>
+<tr>
+<td><span class="resource-tag">ImagePullBackOff</span></td>
+<td>Request</td>
+<td><span class="resource-tag">Currently no charge</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================== Chart.js rendering ============================== -->
+<script>
+(function(){
+  var textColor = '#e6edf3', gridColor = 'rgba(45,58,74,0.5)', tickColor = '#9aa0a6';
+  var blue='#4fc3f7', green='#66bb6a', yellow='#ffd54f', red='#ef5350', orange='#ff8a65';
+
+  // Illustrative reference values (methodology examples, not live billing data)
+  var assetCosts = 1000, overhead = 150;
+  var allocationCosts = 800, usageCosts = 200;      // asset costs split
+  var workloadCosts = 620, idleCosts = 180;         // allocation split -> workload + idle
+
+  function make(id, cfg){ var el=document.getElementById(id); if(el){ new Chart(el, cfg); } }
+
+  // Total Cluster Cost Composition: Assets vs Overhead (with asset sub-split)
+  make('ccoTotalComposition', {
+    type: 'doughnut',
+    data: {
+      labels: ['Resource Allocation Costs', 'Resource Usage Costs', 'Cluster Overhead Costs'],
+      datasets: [{
+        data: [allocationCosts, usageCosts, overhead],
+        backgroundColor: [blue, green, yellow], borderColor:'#161b22', borderWidth:2
+      }]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'bottom', labels:{ color:textColor } },
+      tooltip:{ callbacks:{ label:function(c){ return c.label+': $'+c.parsed; } } } } }
+  });
+
+  // Distribution to tenants: Workload + Idle + Overhead
+  make('ccoTenantDistribution', {
+    type: 'doughnut',
+    data: {
+      labels: ['Workload Costs', 'Cluster Idle Costs', 'Cluster Overhead Costs'],
+      datasets: [{
+        data: [workloadCosts, idleCosts, overhead],
+        backgroundColor: [green, orange, yellow], borderColor:'#161b22', borderWidth:2
+      }]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'bottom', labels:{ color:textColor } },
+      tooltip:{ callbacks:{ label:function(c){ return c.label+': $'+c.parsed; } } } } }
+  });
+
+  // Waterfall-style stacked bar: how total cluster cost decomposes
+  make('ccoWaterfall', {
+    type: 'bar',
+    data: {
+      labels: ['Total Cluster Cost', 'Asset vs Overhead', 'Allocation vs Usage', 'Workload vs Idle'],
+      datasets: [
+        { label:'Cluster Asset Costs', data:[assetCosts+overhead, assetCosts, 0, 0], backgroundColor:blue },
+        { label:'Cluster Overhead Costs', data:[0, overhead, 0, 0], backgroundColor:yellow },
+        { label:'Resource Allocation Costs', data:[0, 0, allocationCosts, 0], backgroundColor:blue },
+        { label:'Resource Usage Costs', data:[0, 0, usageCosts, 0], backgroundColor:green },
+        { label:'Workload Costs', data:[0, 0, 0, workloadCosts], backgroundColor:green },
+        { label:'Cluster Idle Costs', data:[0, 0, 0, idleCosts], backgroundColor:orange }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:textColor } },
+      tooltip:{ callbacks:{ label:function(c){ return c.dataset.label+': $'+c.parsed.y; } } } },
+      scales:{ x:{ stacked:true, ticks:{ color:tickColor }, grid:{ display:false } },
+        y:{ stacked:true, ticks:{ color:tickColor, callback:function(v){ return '$'+v; } }, grid:{ color:gridColor } } } }
+  });
+
+  // Idle split: Allocated vs Idle of allocation costs
+  make('ccoIdleSplit', {
+    type: 'doughnut',
+    data: {
+      labels: ['Allocated to Workloads', 'Idle (unallocated)'],
+      datasets: [{ data:[workloadCosts, idleCosts], backgroundColor:[green, orange], borderColor:'#161b22', borderWidth:2 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'bottom', labels:{ color:textColor } },
+      tooltip:{ callbacks:{ label:function(c){ var pct=(c.parsed/(workloadCosts+idleCosts)*100).toFixed(1); return c.label+': $'+c.parsed+' ('+pct+'%)'; } } } } }
+  });
+
+  // Idle % by resource (illustrative): usage-billed resources excluded / 100% efficient
+  make('ccoIdleByResource', {
+    type: 'bar',
+    data: {
+      labels: ['CPU', 'Memory', 'GPU', 'Storage', 'Network (usage)'],
+      datasets: [
+        { label:'Allocated %', data:[65, 72, 40, 80, 100], backgroundColor:green },
+        { label:'Idle %', data:[35, 28, 60, 20, 0], backgroundColor:orange }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, indexAxis:'y',
+      plugins:{ legend:{ labels:{ color:textColor } },
+      tooltip:{ callbacks:{ label:function(c){ return c.dataset.label+': '+c.parsed.x+'%'; } } } },
+      scales:{ x:{ stacked:true, max:100, ticks:{ color:tickColor, callback:function(v){ return v+'%'; } }, grid:{ color:gridColor } },
+        y:{ stacked:true, ticks:{ color:tickColor }, grid:{ display:false } } } }
+  });
+})();
+</script>

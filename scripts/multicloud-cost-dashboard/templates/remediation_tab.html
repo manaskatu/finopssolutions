@@ -1,0 +1,257 @@
+<!-- Remediation Tab (AWS)
+     Runbooks are written by the FinOps Remediation Agent (Amazon Bedrock AgentCore
+     Runtime, Amazon Nova Pro) for the recommendations listed on the Recommendations tab.
+     Data: GET /api/remediation, POST /api/remediation/generate. All model output is
+     rendered with textContent, never innerHTML. -->
+<style>
+.rem-bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:16px; padding:12px 16px; background:var(--bg-card); border:1px solid var(--border); border-radius:10px; }
+.rem-bar .rem-status { flex:1; min-width:220px; font-size:0.85rem; color:var(--text-secondary); }
+.rem-btn { background:var(--accent-blue); color:#0d1117; border:0; border-radius:6px; padding:7px 14px; font-weight:700; font-size:0.8rem; cursor:pointer; }
+.rem-btn.secondary { background:transparent; color:var(--accent-blue); border:1px solid var(--accent-blue); }
+.rem-btn:disabled { opacity:0.5; cursor:not-allowed; }
+.rem-progress { height:6px; width:100%; background:var(--bg-secondary); border-radius:3px; overflow:hidden; display:none; }
+.rem-progress > div { height:100%; width:0; background:var(--accent-blue); transition:width .4s; }
+.rem-section-title { margin:28px 0 12px; font-size:1.05rem; color:var(--text-primary); }
+.rem-meta { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:-4px 0 12px; font-size:0.8rem; color:var(--text-secondary); }
+.rem-sub { color:var(--accent-blue); font-size:0.8rem; font-weight:600; margin:14px 0 6px; }
+.rem-list { margin:0 0 8px 18px; color:var(--text-secondary); font-size:0.85rem; line-height:1.5; }
+.rem-step-label { color:var(--accent-blue); font-size:0.8rem; font-weight:600; margin:12px 0 6px; display:flex; gap:8px; align-items:center; }
+.rem-code { position:relative; }
+.rem-copy { position:absolute; top:6px; right:8px; background:#21262d; color:#9aa0a6; border:1px solid #30363d; border-radius:4px; font-size:0.7rem; padding:2px 8px; cursor:pointer; }
+.rem-foot { margin-top:14px; padding-top:10px; border-top:1px solid var(--border); font-size:0.75rem; color:var(--text-secondary); }
+.rem-warn { color:var(--accent-yellow); font-size:0.85rem; }
+.rem-err { color:var(--critical); font-size:0.85rem; }
+</style>
+
+<div class="kpi-grid">
+<div class="kpi-card">
+<div class="kpi-label">Remediation Runbooks</div>
+<div class="kpi-value" id="rem-kpi-generated">-</div>
+<div class="kpi-sub" id="rem-kpi-generated-sub">Loading...</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Itemized Monthly Savings</div>
+<div class="kpi-value" id="rem-kpi-savings">-</div>
+<div class="kpi-sub" id="rem-kpi-savings-sub">From the Recommendations tab</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Quick Wins (Low Effort)</div>
+<div class="kpi-value" id="rem-kpi-quick">-</div>
+<div class="kpi-sub">Recommendations rated LOW effort</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-label">Agent-Assessed Risk</div>
+<div class="kpi-value" id="rem-kpi-risk">-</div>
+<div class="kpi-sub" id="rem-kpi-risk-sub">Low / Medium / High runbooks</div>
+</div>
+</div>
+
+<p style="color:var(--accent-yellow);font-size:0.85rem;margin-bottom:16px;padding:12px;background:rgba(255,213,79,0.1);border:1px solid rgba(255,213,79,0.3);border-radius:8px">
+<strong>How this tab works:</strong> every runbook below is written by the <strong>FinOps Remediation Agent</strong>
+(Amazon Bedrock AgentCore Runtime, <strong>Amazon Nova Pro</strong>) for a recommendation listed on the
+Recommendations tab. Each AWS CLI command is checked against the AWS service models. Nothing is executed
+by the dashboard. Review every command, replace <code>&lt;PLACEHOLDER&gt;</code> values with your resource IDs, and set your account ID first:<br><br>
+<code style="background:#161b22;padding:4px 8px;border-radius:4px;font-size:0.82rem">export AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)</code>
+</p>
+
+<div class="rem-bar">
+<div class="rem-status" id="rem-status">Loading remediation status...</div>
+<button class="rem-btn" id="rem-generate" type="button" style="display:none">Generate with Nova Pro</button>
+<button class="rem-btn secondary" id="rem-regenerate" type="button" style="display:none">Regenerate all</button>
+<div class="rem-progress" id="rem-progress"><div id="rem-progress-bar"></div></div>
+</div>
+
+<div id="rem-content"></div>
+
+<script>
+(function () {
+  var REGION = {{ current_region|tojson }};
+  var content = document.getElementById('rem-content');
+  var statusEl = document.getElementById('rem-status');
+  var genBtn = document.getElementById('rem-generate');
+  var regenBtn = document.getElementById('rem-regenerate');
+  var progress = document.getElementById('rem-progress');
+  var progressBar = document.getElementById('rem-progress-bar');
+  var pollTimer = null;
+
+  var PRIORITY_CLASS = { HIGH: 'critical', MED: 'high', LOW: 'medium' };
+  var EFFORT_CLASS = { LOW: 'low', MED: 'medium', HIGH: 'high' };
+  var RISK_CLASS = { LOW: 'low', MEDIUM: 'medium', HIGH: 'critical' };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+  function badge(text, cls) { return el('span', 'severity-badge ' + cls, text); }
+  function setText(id, text) { document.getElementById(id).textContent = text; }
+
+  function codeBlock(command) {
+    var wrap = el('div', 'rem-code');
+    var pre = el('pre');
+    pre.appendChild(el('code', null, command));
+    var copy = el('button', 'rem-copy', 'Copy');
+    copy.type = 'button';
+    copy.addEventListener('click', function () {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(command).then(function () {
+          copy.textContent = 'Copied';
+          setTimeout(function () { copy.textContent = 'Copy'; }, 1500);
+        });
+      }
+    });
+    wrap.appendChild(copy);
+    wrap.appendChild(pre);
+    return wrap;
+  }
+
+  function commandGroup(block, title, items, withDestructive) {
+    if (!items || !items.length) return;
+    block.appendChild(el('div', 'rem-sub', title));
+    items.forEach(function (it) {
+      var label = el('div', 'rem-step-label', it.label || '');
+      if (withDestructive && it.destructive) label.appendChild(badge('Destructive', 'critical'));
+      if (!it.command) label.appendChild(badge('Manual', 'medium'));
+      block.appendChild(label);
+      if (it.command) block.appendChild(codeBlock(it.command));
+    });
+  }
+
+  function card(rec, res) {
+    var c = el('div', 'remediation-card');
+    var head = el('div', 'remediation-header');
+    head.appendChild(badge(rec.priority, PRIORITY_CLASS[rec.priority] || 'medium'));
+    head.appendChild(el('h3', null, rec.id + '. ' + rec.category));
+    c.appendChild(head);
+    c.appendChild(el('p', 'remediation-desc', rec.recommendation));
+
+    var meta = el('div', 'rem-meta');
+    meta.appendChild(el('span', 'resource-tag', rec.resource));
+    meta.appendChild(el('span', null, rec.benefit_label + ': '));
+    meta.lastChild.appendChild(el('strong', null, rec.benefit));
+    meta.appendChild(el('span', null, 'Effort '));
+    meta.lastChild.appendChild(badge(rec.effort, EFFORT_CLASS[rec.effort] || 'medium'));
+    if (res && res.status === 'success') {
+      var rb = res.runbook;
+      meta.appendChild(el('span', null, 'Risk '));
+      meta.lastChild.appendChild(badge(rb.risk, RISK_CLASS[rb.risk] || 'medium'));
+      if (rb.estimated_minutes) meta.appendChild(el('span', null, '~' + rb.estimated_minutes + ' min'));
+      meta.appendChild(res.validated ? badge('CLI validated', 'low') : badge('CLI unverified', 'high'));
+    }
+    c.appendChild(meta);
+
+    if (!res) {
+      c.appendChild(el('div', 'rem-warn', 'Runbook not generated yet.'));
+      return c;
+    }
+    if (res.status !== 'success') {
+      c.appendChild(el('div', 'rem-err', 'Generation failed: ' + (res.message || 'unknown error')));
+      var retry = el('button', 'rem-btn secondary', 'Retry');
+      retry.type = 'button';
+      retry.style.marginTop = '10px';
+      retry.addEventListener('click', function () { generate(false, [rec.key]); });
+      c.appendChild(retry);
+      return c;
+    }
+
+    var rb2 = res.runbook;
+    c.appendChild(el('p', 'remediation-desc', rb2.summary));
+    var block = el('div', 'cli-block');
+    if (rb2.prerequisites && rb2.prerequisites.length) {
+      block.appendChild(el('div', 'rem-sub', 'Prerequisites'));
+      var ul = el('ul', 'rem-list');
+      rb2.prerequisites.forEach(function (p) { ul.appendChild(el('li', null, p)); });
+      block.appendChild(ul);
+    }
+    commandGroup(block, 'Steps', rb2.steps, true);
+    commandGroup(block, 'Verify', rb2.verification, false);
+    commandGroup(block, 'Rollback / recovery', rb2.rollback, false);
+    c.appendChild(block);
+    if (rb2.notes) c.appendChild(el('p', 'remediation-desc', 'Note: ' + rb2.notes)).style.marginTop = '12px';
+    if (!res.validated && res.validation_problems && res.validation_problems.length) {
+      var w = el('div', 'rem-warn', 'Validation could not confirm: ' + res.validation_problems.join('; '));
+      w.style.marginTop = '10px';
+      c.appendChild(w);
+    }
+    c.appendChild(el('div', 'rem-foot',
+      'Generated by ' + res.model_id + ' via Amazon Bedrock AgentCore | ' +
+      res.input_tokens + ' in / ' + res.output_tokens + ' out tokens | ' +
+      res.latency_s + 's | ' + res.attempts + ' attempt' + (res.attempts === 1 ? '' : 's')));
+    return c;
+  }
+
+  function render(view) {
+    var s = view.summary;
+    setText('rem-kpi-generated', s.generated + ' / ' + s.recommendations);
+    setText('rem-kpi-generated-sub', s.validated + ' with all CLI commands validated' +
+      (s.failed ? ', ' + s.failed + ' failed' : ''));
+    setText('rem-kpi-savings', '$' + s.itemized_savings_monthly.toFixed(2));
+    setText('rem-kpi-savings-sub', 'Sum of ' + s.itemized_savings_count +
+      ' itemized recommendations (AI/ML savings are usage-dependent)');
+    setText('rem-kpi-quick', String(s.quick_wins));
+    var r = s.risk_counts;
+    setText('rem-kpi-risk', s.generated ? (r.LOW + ' / ' + r.MEDIUM + ' / ' + r.HIGH) : '-');
+    setText('rem-kpi-risk-sub', s.generated
+      ? 'Low / Medium / High; ' + s.destructive_steps + ' destructive steps to review'
+      : 'Low / Medium / High runbooks');
+
+    var st = view.status || {};
+    var running = st.state === 'running';
+    genBtn.style.display = (!running && s.generated < s.recommendations) ? '' : 'none';
+    genBtn.textContent = s.generated ? 'Generate missing (' + (s.recommendations - s.generated) + ')' : 'Generate with Nova Pro';
+    regenBtn.style.display = (!running && s.generated) ? '' : 'none';
+    genBtn.disabled = regenBtn.disabled = running;
+    progress.style.display = running ? 'block' : 'none';
+    if (running && st.total) progressBar.style.width = Math.round(100 * st.completed / st.total) + '%';
+
+    if (running) statusEl.textContent = 'Nova Pro is writing runbooks via AgentCore... ' + st.completed + ' / ' + st.total;
+    else if (st.state === 'error') statusEl.textContent = 'Last generation failed: ' + (st.message || 'unknown error');
+    else if (s.generated) {
+      var when = view.agent.updated_at ? new Date(view.agent.updated_at * 1000).toLocaleString() : '';
+      statusEl.textContent = 'Runbooks generated by ' + view.agent.model_id + (when ? ' on ' + when : '') + ' for region ' + view.region + '.';
+    } else statusEl.textContent = 'No runbooks generated yet for ' + view.region + '. Click Generate to have the agent write them.';
+
+    var sections = [];
+    var bySection = {};
+    view.recommendations.forEach(function (rec) {
+      if (!bySection[rec.section]) { bySection[rec.section] = []; sections.push(rec.section); }
+      bySection[rec.section].push(rec);
+    });
+    content.textContent = '';
+    sections.forEach(function (name) {
+      content.appendChild(el('h2', 'rem-section-title', name));
+      bySection[name].forEach(function (rec) { content.appendChild(card(rec, view.results[rec.key])); });
+    });
+    return running;
+  }
+
+  function load() {
+    return fetch('/api/remediation?region=' + encodeURIComponent(REGION))
+      .then(function (r) {
+        if (r.status === 401) { window.location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); throw new Error('Session expired'); }
+        return r.json();
+      })
+      .then(function (view) {
+        var running = render(view);
+        if (running && !pollTimer) pollTimer = setInterval(load, 3000);
+        if (!running && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      })
+      .catch(function (e) { statusEl.textContent = 'Could not load remediation data: ' + e; });
+  }
+
+  function generate(force, keys) {
+    genBtn.disabled = regenBtn.disabled = true;
+    fetch('/api/remediation/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ region: REGION, force: !!force, keys: keys || null })
+    }).then(function () { return load(); });
+  }
+
+  genBtn.addEventListener('click', function () { generate(false); });
+  regenBtn.addEventListener('click', function () {
+    if (confirm('Regenerate all runbooks with Nova Pro? This makes one model call per recommendation.')) generate(true);
+  });
+  load();
+})();
+</script>
